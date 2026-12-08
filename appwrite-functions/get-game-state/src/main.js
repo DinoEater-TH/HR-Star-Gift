@@ -9,9 +9,13 @@ import * as sdk from 'node-appwrite';
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
 const DB = 'hr_star_gift';
+function getHeader(req, name) {
+  try { return req.headers?.[name] || req.raw?.headers?.get?.(name) || ''; } catch { return ''; }
+}
+
 
 function serverTables(req) {
-  const apiKey = req.headers['x-appwrite-key'] || process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '';
+  const apiKey = getHeader(req, 'x-appwrite-key') || process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '';
   const client = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setKey(apiKey);
   const TablesDB = sdk.TablesDB || sdk.Databases;
   return new TablesDB(client);
@@ -40,11 +44,11 @@ export default async function ({ req, res, log, error }) {
 
     /* ผู้ใช้ (ถ้ามี) สำหรับ myPlay/myHistory — ใช้รหัสจากส่วนหัวที่ระบบแนบให้ก่อน */
     let me = null;
-    const headerUserId = req.headers['x-appwrite-user-id'] || '';
+    const headerUserId = getHeader(req, 'x-appwrite-user-id') || '';
     if (headerUserId) {
       me = { $id: headerUserId };
     } else {
-      const jwt = req.headers['x-appwrite-jwt'] || req.headers['X-Appwrite-Jwt'] || '';
+      const jwt = getHeader(req, 'x-appwrite-jwt') || '';
       if (jwt) {
         try {
           const userClient = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setJWT(jwt);

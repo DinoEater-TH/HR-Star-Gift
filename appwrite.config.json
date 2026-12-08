@@ -218,7 +218,7 @@
       "path": "appwrite-functions/open-ball",
       "execute": ["users"],
       "enabled": true,
-      "timeout": 30,
+      "timeout": 120,
       "scopes": ["rows.read", "rows.write", "users.read"],
       "variables": {}
     }
