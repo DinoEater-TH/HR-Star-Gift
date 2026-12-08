@@ -133,6 +133,7 @@
       ],
       "indexes": [
         { "key": "unique_round_user", "type": "unique", "columns": ["roundId", "userId"], "orders": ["ASC", "ASC"] },
+        { "key": "unique_ball", "type": "unique", "columns": ["ballId"], "orders": ["ASC"] },
         { "key": "user_id", "type": "key", "columns": ["userId"], "orders": ["ASC"] },
         { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] }
       ]
@@ -192,6 +193,34 @@
       "indexes": [
         { "key": "log_at", "type": "key", "columns": ["at"], "orders": ["DESC"] }
       ]
+    }
+  ],
+  "functions": [
+    {
+      "$id": "get-game-state",
+      "name": "Get Game State",
+      "runtime": "node-22",
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "appwrite-functions/get-game-state",
+      "execute": ["any"],
+      "enabled": true,
+      "timeout": 30,
+      "scopes": ["rows.read", "rows.write"],
+      "variables": {}
+    },
+    {
+      "$id": "open-ball",
+      "name": "Open Ball",
+      "runtime": "node-22",
+      "entrypoint": "src/main.js",
+      "commands": "npm install",
+      "path": "appwrite-functions/open-ball",
+      "execute": ["users"],
+      "enabled": true,
+      "timeout": 30,
+      "scopes": ["rows.read", "rows.write", "users.read"],
+      "variables": {}
     }
   ]
 }
