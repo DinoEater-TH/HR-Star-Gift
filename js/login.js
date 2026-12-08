@@ -1,13 +1,11 @@
 /* ============================================================
    HR Star Gift — login.js
-   หน้าเข้าสู่ระบบ (Phase 1: บัญชีสาธิต / Phase 2: Google OAuth จริง)
+   หน้าเข้าสู่ระบบ — บัญชีเดียวใช้ได้ทั้งร่วมกิจกรรมและจัดการระบบ (Phase 2: Google OAuth จริง)
    ============================================================ */
 
 import { initShell, friendlyError } from './app.js';
 import { orbSVG, icon, toast, esc, hydrateIcons } from './ui.js';
-import { getSession, loginDemo, loginWithEmailDemo } from './auth.js';
-import { isDemo } from './data.js';
-import { CONFIG } from './config.js';
+import { getSession, loginDemo } from './auth.js';
 
 initShell();
 
@@ -69,31 +67,6 @@ function renderLoginForm() {
       ${icon('google')} <span>เข้าสู่ระบบด้วย Google</span>
     </button>
 
-    ${isDemo ? `
-      <div class="auth-divider"><span>บัญชีเข้าใช้งาน</span></div>
-
-      <div class="demo-account-list">
-        <button type="button" class="demo-account" data-demo-account="player">
-          <img src="assets/images/avatars/avatar-4.svg" alt="">
-          <span class="da-info">
-            <strong>ผู้เล่น (บุคลากร KKU)</strong>
-            <small>nattapon.j@kku.ac.th</small>
-          </span>
-          ${icon('arrowRight')}
-        </button>
-        <button type="button" class="demo-account" data-demo-account="admin">
-          <img src="assets/images/avatars/avatar-1.svg" alt="">
-          <span class="da-info">
-            <strong>ผู้ดูแลระบบ (Admin)</strong>
-            <small>${esc(CONFIG.PRIMARY_ADMIN)}</small>
-          </span>
-          ${icon('arrowRight')}
-        </button>
-      </div>
-    ` : `
-      <p class="auth-note mt-16">ระบบจะพาคุณไปยังหน้าต่าง Google Authentication</p>
-    `}
-
     <p class="auth-terms">
       การเข้าสู่ระบบถือว่าคุณยอมรับข้อกำหนดการใช้งานและนโยบายความเป็นส่วนตัวของกิจกรรม<br>
       ระบบเก็บเฉพาะข้อมูลที่จำเป็น ได้แก่ ชื่อ อีเมล รูปโปรไฟล์ และประวัติการเล่น
@@ -103,15 +76,9 @@ function renderLoginForm() {
 
   hydrateIcons(card);
 
-  card.querySelector('#btn-google')?.addEventListener('click', () => handleDemoLogin('player'));
-  card.querySelectorAll('[data-demo-account]').forEach((btn) => {
-    btn.addEventListener('click', () => handleDemoLogin(btn.dataset.demoAccount));
-  });
-  card.querySelector('#btn-denied')?.addEventListener('click', () => {
-    const email = card.querySelector('#denied-email')?.value.trim();
-    if (!email) { toast('กรุณากรอกอีเมล', 'error'); return; }
-    handleDemoEmail(email);
-  });
+  // ระหว่างรอการยืนยันตัวตนจริง (Phase 2): ปุ่มเดียวเข้าสู่ระบบด้วยบัญชีผู้ดูแลหลัก
+  // บัญชีนี้ร่วมกิจกรรมได้เหมือนผู้เล่นทั่วไป และมีสิทธิ์ตั้งค่ารางวัล/จำนวนลูกบอลเพิ่ม
+  card.querySelector('#btn-google')?.addEventListener('click', () => handleDemoLogin('admin'));
 }
 
 function setBusy(btn, busy, label = 'กำลังเข้าสู่ระบบ…') {
@@ -135,7 +102,7 @@ function showError(message) {
 }
 
 async function handleDemoLogin(account) {
-  const btn = card.querySelector(`[data-demo-account="${account}"]`) || card.querySelector('#btn-google');
+  const btn = card.querySelector('#btn-google');
   setBusy(btn, true);
   try {
     const session = await loginDemo(account);
@@ -149,14 +116,3 @@ async function handleDemoLogin(account) {
   }
 }
 
-async function handleDemoEmail(email) {
-  const btn = card.querySelector('#btn-denied');
-  setBusy(btn, true, 'กำลังตรวจสอบ…');
-  try {
-    await loginWithEmailDemo(email);
-    window.location.href = nextTarget() || 'player.html';
-  } catch (err) {
-    setBusy(btn, false);
-    showError(friendlyError(err));
-  }
-}
