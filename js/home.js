@@ -3,7 +3,7 @@
    หน้าแรก: แสดงรอบที่เปิดอยู่ ของรางวัล และสถานะผู้ใช้
    ============================================================ */
 
-import { initShell, renderHeaderUser, showDemoNoticeOnce, friendlyError } from './app.js';
+import { initShell, renderHeaderUser, friendlyError } from './app.js';
 import { Data } from './data.js';
 import { getSession } from './auth.js';
 import {
@@ -12,7 +12,6 @@ import {
 } from './ui.js';
 
 initShell();
-showDemoNoticeOnce();
 
 const heroOrb = document.getElementById('hero-orb');
 if (heroOrb) heroOrb.innerHTML = orbSVG({ stars: 7 });

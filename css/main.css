@@ -228,22 +228,6 @@ p { margin: 0; }
 .header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .site-nav + .header-actions { margin-left: 0; }
 
-.demo-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: #ffd98c;
-  background: rgba(255, 174, 44, 0.12);
-  border: 1px dashed rgba(255, 190, 80, 0.4);
-  padding: 4px 10px;
-  border-radius: 999px;
-  white-space: nowrap;
-}
-.demo-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px var(--amber); }
-
 .icon-btn {
   width: 40px;
   height: 40px;
@@ -1099,7 +1083,6 @@ table.data .num { font-variant-numeric: tabular-nums; }
   .brand-mark { width: 36px; height: 36px; }
   .brand-text strong { font-size: 13.5px; }
   .brand-text small { display: none; }
-  .demo-badge { display: none; }
   .site-header .header-actions { gap: 6px; margin-left: auto; }
   .icon-btn { width: 38px; height: 38px; }
   .user-chip { max-width: 148px; padding: 3px 9px 3px 3px; gap: 7px; }

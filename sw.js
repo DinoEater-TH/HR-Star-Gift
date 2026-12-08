@@ -4,7 +4,7 @@
    หมายเหตุ: ไม่แคชข้อมูลจาก Appwrite (คนละโดเมน) และไม่แคชคำขอ POST
    ============================================================ */
 
-const CACHE_VERSION = 'hrdb-cache-v1.0.3';
+const CACHE_VERSION = 'hrdb-cache-v1.0.4';
 const PRECACHE = [
   './',
   './index.html',

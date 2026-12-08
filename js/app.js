@@ -24,11 +24,6 @@ export function initShell() {
     el.textContent = String(new Date().getFullYear() + 543);
   });
 
-  // ป้าย DEMO
-  document.querySelectorAll('[data-demo-badge]').forEach((el) => {
-    el.classList.toggle('hidden', !CONFIG.DEMO_MODE);
-  });
-
   registerServiceWorker();
 }
 
@@ -49,22 +44,6 @@ function setupSoundToggles() {
       if (on) sound.click();
     });
   });
-}
-
-export function showDemoNoticeOnce() {
-  if (!CONFIG.DEMO_MODE) return;
-  const key = 'hrdb.demo.noticeShown';
-  try {
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, '1');
-  } catch { /* ignore */ }
-  setTimeout(() => {
-    toast(
-      'ขณะนี้อยู่ในโหมดสาธิต ข้อมูลถูกเก็บในเบราว์เซอร์นี้เท่านั้น ยังไม่เชื่อมต่อ Appwrite',
-      'info',
-      'โหมดสาธิต (DEMO)'
-    );
-  }, 900);
 }
 
 /** แสดงข้อความผิดพลาดแบบเป็นมิตร */

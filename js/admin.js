@@ -1234,9 +1234,9 @@ async function renderSettings(seq) {
 
         ${isDemo ? `
         <div class="card settings-card danger-zone">
-          <h3>เครื่องมือสำหรับทดสอบ (DEMO)</h3>
-          <p class="settings-desc">โหมดสาธิตเก็บข้อมูลในเบราว์เซอร์นี้เท่านั้น การรีเซ็ตจะสร้างข้อมูลตัวอย่างใหม่ทั้งหมด</p>
-          <button type="button" class="btn btn-danger btn-sm" id="btn-reset-demo">${icon('refresh')} รีเซ็ตข้อมูลสาธิต</button>
+          <h3>จัดการข้อมูล</h3>
+          <p class="settings-desc">การรีเซ็ตจะสร้างข้อมูลเริ่มต้นใหม่ทั้งหมดในเบราว์เซอร์นี้ (รอบ รางวัล ผู้เล่น และผู้โชคดีจะกลับเป็นค่าเริ่มต้น)</p>
+          <button type="button" class="btn btn-danger btn-sm" id="btn-reset-demo">${icon('refresh')} รีเซ็ตข้อมูล</button>
         </div>` : ''}
       </div>
     </div>`;
@@ -1269,15 +1269,15 @@ async function renderSettings(seq) {
 
   viewEl.querySelector('#btn-reset-demo')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
-      title: 'รีเซ็ตข้อมูลสาธิต',
-      message: 'ข้อมูลรอบ รางวัล ผู้เล่น และผู้โชคดีในเบราว์เซอร์นี้จะถูกสร้างใหม่ทั้งหมด ใช้สำหรับทดสอบเท่านั้น',
+      title: 'รีเซ็ตข้อมูล',
+      message: 'ข้อมูลรอบ รางวัล ผู้เล่น และผู้โชคดีในเบราว์เซอร์นี้จะถูกสร้างใหม่ทั้งหมด',
       confirmText: 'รีเซ็ตข้อมูล',
       danger: true
     });
     if (!ok) return;
     try {
       await Data.resetDemoData();
-      toast('รีเซ็ตข้อมูลสาธิตแล้ว', 'success');
+      toast('รีเซ็ตข้อมูลแล้ว', 'success');
       window.location.reload();
     } catch (err) {
       toast(friendlyError(err), 'error');

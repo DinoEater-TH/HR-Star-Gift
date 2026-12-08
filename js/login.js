@@ -66,16 +66,11 @@ function renderLoginForm() {
     <div id="auth-alert" class="auth-alert hidden" role="alert"></div>
 
     <button type="button" class="btn btn-google btn-lg btn-block mt-24" id="btn-google">
-      ${icon('google')} <span>${isDemo ? 'เข้าสู่ระบบด้วย Google (สาธิต)' : 'เข้าสู่ระบบด้วย Google'}</span>
+      ${icon('google')} <span>เข้าสู่ระบบด้วย Google</span>
     </button>
 
     ${isDemo ? `
-      <div class="auth-note mt-16">
-        <span data-icon="info"></span>
-        <span>โหมดสาธิต: ระบบจะเข้าสู่ระบบด้วยบัญชีตัวอย่างทันที<br>ในระบบจริง ปุ่มนี้จะเปิดหน้าต่างเลือกบัญชี Google</span>
-      </div>
-
-      <div class="auth-divider"><span>บัญชีทดลอง</span></div>
+      <div class="auth-divider"><span>บัญชีเข้าใช้งาน</span></div>
 
       <div class="demo-account-list">
         <button type="button" class="demo-account" data-demo-account="player">
@@ -95,15 +90,6 @@ function renderLoginForm() {
           ${icon('arrowRight')}
         </button>
       </div>
-
-      <details class="auth-more">
-        <summary>ทดสอบบัญชีที่ไม่ได้รับอนุญาต</summary>
-        <p class="muted" style="font-size:12px;margin:8px 0 10px">ระบบตั้งค่าเริ่มต้นให้อนุญาตเฉพาะ @kku.ac.th — ลองใช้อีเมลอื่นเพื่อดูข้อความปฏิเสธ</p>
-        <div class="input-group">
-          <input class="input" id="denied-email" type="email" placeholder="name@gmail.com" value="somchai@gmail.com">
-          <button class="btn btn-ghost" type="button" id="btn-denied">ทดลอง</button>
-        </div>
-      </details>
     ` : `
       <p class="auth-note mt-16">ระบบจะพาคุณไปยังหน้าต่าง Google Authentication</p>
     `}
