@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — player.js
+   HR Star Gift — player.js
    หน้าเล่นเกม: เลือกลูกบอล เปิดผลรางวัล และอัปเดตเรียลไทม์
    ============================================================ */
 
@@ -208,7 +208,7 @@ function renderExhausted(r) {
     </div>
     <div class="empty-play">
       <div class="ep-icon">${icon('ball')}</div>
-      <p class="muted">ขอบคุณทุกท่านที่ร่วมสนุกกับ HR DRAGON BALL</p>
+      <p class="muted">ขอบคุณทุกท่านที่ร่วมสนุกกับ HR Star Gift</p>
       <a class="btn btn-outline-gold btn-sm mt-16" href="board.html">${icon('tv')} ดูรายชื่อผู้โชคดี</a>
     </div>`;
 }

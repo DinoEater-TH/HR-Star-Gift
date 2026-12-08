@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — admin.js
+   HR Star Gift — admin.js
    คอนโซลผู้ดูแลระบบ (Phase 1 ใช้ข้อมูลสาธิต)
    - ทุกการเรียกข้อมูลจะถูกตรวจสิทธิ์ Admin ที่ชั้นข้อมูล (Backend จำลอง)
    - Phase 2 จะเปลี่ยนไปตรวจที่ Appwrite Functions จริง
@@ -430,7 +430,7 @@ function openRoundForm(round = null) {
           <div class="form-section-title">ข้อมูลรอบกิจกรรม</div>
           <div class="field" style="grid-column:1/-1">
             <label for="rf-name">ชื่อรอบกิจกรรม <span style="color:var(--danger)">*</span></label>
-            <input class="input" id="rf-name" name="name" maxlength="120" placeholder="เช่น HR DRAGON BALL งานเลี้ยงบุคลากร 2569" value="${esc(round?.name || '')}" required>
+            <input class="input" id="rf-name" name="name" maxlength="120" placeholder="เช่น HR Star Gift งานเลี้ยงบุคลากร 2569" value="${esc(round?.name || '')}" required>
             <span class="hint">ชื่อที่ผู้เล่นจะเห็นบนหน้าเว็บและกระดานผู้โชคดี</span>
           </div>
           <div class="field" style="grid-column:1/-1">
@@ -1062,7 +1062,7 @@ function exportWinnersCSV(rows) {
     ['ลำดับ', 'ชื่อผู้ได้รับรางวัล', 'อีเมล', 'ของรางวัล', 'รอบกิจกรรม', 'ลูกบอลหมายเลข', 'วันและเวลา'],
     ...rows.map((w, i) => [i + 1, w.userName, w.userEmail, w.prizeTitle, w.roundName, w.ballNumber, formatDate(w.wonAt)])
   ];
-  csvDownload(`hr-dragon-ball-winners-${dateStamp()}.csv`, data);
+  csvDownload(`hr-star-gift-winners-${dateStamp()}.csv`, data);
   toast(`ส่งออกผู้โชคดี ${formatNumber(rows.length)} รายการแล้ว`, 'success');
 }
 
@@ -1115,7 +1115,7 @@ async function renderPlayers(seq) {
   viewEl.querySelector('#btn-export-players').addEventListener('click', () => {
     const rows = filterPlayers(search.value);
     if (!rows.length) { toast('ไม่มีข้อมูลสำหรับส่งออก', 'error'); return; }
-    csvDownload(`hr-dragon-ball-players-${dateStamp()}.csv`, [
+    csvDownload(`hr-star-gift-players-${dateStamp()}.csv`, [
       ['ลำดับ', 'ชื่อ', 'อีเมล', 'จำนวนครั้งที่เล่น', 'จำนวนรางวัล', 'เข้าสู่ระบบล่าสุด'],
       ...rows.map((p, i) => [i + 1, p.name, p.email, p.plays, p.wins, p.lastLoginAt ? formatDate(p.lastLoginAt) : '—'])
     ]);

@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — config.js
+   HR Star Gift — config.js
    ค่าตั้งต้นของระบบ (ค่าที่เปิดเผยได้บนเว็บ ไม่ใช่ความลับ)
 
    ⚠️ ใน Phase 1 ยังไม่เชื่อมต่อ Appwrite
@@ -8,7 +8,7 @@
    ============================================================ */
 
 export const CONFIG = {
-  APP_NAME: 'HR DRAGON BALL',
+  APP_NAME: 'HR Star Gift',
   APP_NAME_TH: 'ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
   ORG_NAME: 'กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
 
@@ -29,14 +29,14 @@ export const CONFIG = {
   MAX_BALLS: 1000,
 
   /** เวอร์ชันของข้อมูลสาธิต (เปลี่ยนแล้ว seed ใหม่) */
-  DEMO_STORAGE_KEY: 'hrdb.demo.v1',
-  DEMO_SESSION_KEY: 'hrdb.demo.session.v1',
+  DEMO_STORAGE_KEY: 'hrsg.demo.v1',
+  DEMO_SESSION_KEY: 'hrsg.demo.session.v1',
 
   /** ตั้งค่า Appwrite ใน Phase 2 (Endpoint และ Project ID เปิดเผยได้ ไม่ใช่ secret) */
   APPWRITE: {
     endpoint: '',
     projectId: '',
-    databaseId: 'hr_dragon_ball',
+    databaseId: 'hr_star_gift',
     collections: {
       users: 'users',
       admins: 'admins',

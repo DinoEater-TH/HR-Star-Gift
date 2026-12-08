@@ -1,10 +1,10 @@
 /* ============================================================
-   HR DRAGON BALL — sw.js (Service Worker)
+   HR Star Gift — sw.js (Service Worker)
    ทำให้เว็บติดตั้งเป็น PWA ได้ และเปิดใช้งานซ้ำได้เร็วขึ้น
    หมายเหตุ: ไม่แคชข้อมูลจาก Appwrite (คนละโดเมน) และไม่แคชคำขอ POST
    ============================================================ */
 
-const CACHE_VERSION = 'hrdb-cache-v1.0.4';
+const CACHE_VERSION = 'hrsg-cache-v1.0.5';
 const PRECACHE = [
   './',
   './index.html',

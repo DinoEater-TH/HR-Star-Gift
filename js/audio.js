@@ -1,12 +1,12 @@
 /* ============================================================
-   HR DRAGON BALL — audio.js
+   HR Star Gift — audio.js
    เสียงประกอบที่สร้างขึ้นเองด้วย Web Audio API (ไม่มีไฟล์เสียงลิขสิทธิ์)
    ต้องได้รับการคลิกจากผู้ใช้ก่อนเสมอ (ตามข้อกำหนดของ Browser)
    ============================================================ */
 
 import { readPref, writePref } from './ui.js';
 
-const PREF_KEY = 'hrdb.sound.enabled';
+const PREF_KEY = 'hrsg.sound.enabled';
 
 class SoundManager {
   constructor() {

@@ -1,5 +1,5 @@
 /**
- * HR DRAGON BALL - static dev server
+ * HR Star Gift - static dev server
  * ใช้สำหรับทดสอบเว็บไซต์บนเครื่องก่อนนำขึ้น GitHub Pages
  * ไม่ต้องติดตั้ง dependency ใด ๆ (ใช้ Node.js ในตัว)
  *
@@ -63,6 +63,6 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`\n  HR DRAGON BALL dev server`);
+  console.log(`\n  HR Star Gift dev server`);
   console.log(`  ➜  http://localhost:${PORT}\n`);
 });

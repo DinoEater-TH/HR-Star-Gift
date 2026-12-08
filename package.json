@@ -1,8 +1,8 @@
 {
-  "name": "hr-dragon-ball",
+  "name": "hr-star-gift",
   "version": "0.1.0",
   "private": true,
-  "description": "HR DRAGON BALL - ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น",
+  "description": "HR Star Gift - ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น",
   "type": "module",
   "scripts": {
     "dev": "node scripts/serve.mjs",

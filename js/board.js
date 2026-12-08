@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — board.js
+   HR Star Gift — board.js
    กระดานผู้โชคดี: อัปเดตเรียลไทม์ ไม่มีปุ่มควบคุมผู้ดูแล
    ============================================================ */
 
@@ -73,7 +73,7 @@ function render(state, initial = false) {
         <p>กรุณารอการประกาศจากกองทรัพยากรบุคคล</p>
       </div>`;
     els.winners.innerHTML = `<div class="bw-empty">ยังไม่มีผู้ได้รับรางวัล</div>`;
-    setTicker('HR DRAGON BALL · กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น');
+    setTicker('HR Star Gift · กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น');
     return;
   }
 
@@ -123,7 +123,7 @@ function render(state, initial = false) {
       <div class="exhausted-banner">
         <span class="eb-icon">${icon('trophy')}</span>
         <h2>รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว</h2>
-        <p>รอบ "${esc(r.name)}" แจกของรางวัลครบ ${formatNumber(r.totalPrizes)} ชิ้น<br>ขอขอบคุณทุกท่านที่ร่วมสนุกกับ HR DRAGON BALL</p>
+        <p>รอบ "${esc(r.name)}" แจกของรางวัลครบ ${formatNumber(r.totalPrizes)} ชิ้น<br>ขอขอบคุณทุกท่านที่ร่วมสนุกกับ HR Star Gift</p>
       </div>`;
   } else if (latest) {
     els.latest.classList.add('has-winner');
@@ -174,7 +174,7 @@ function render(state, initial = false) {
   setTicker(
     winners.length
       ? `ผู้โชคดี: ${winners.slice(0, 8).map((w) => `${w.userName} ได้รับ ${w.prizeTitle}`).join('  •  ')}`
-      : 'ร่วมสนุกกับ HR DRAGON BALL · 1 บัญชี Google เปิดได้ 1 ลูกต่อรอบ'
+      : 'ร่วมสนุกกับ HR Star Gift · 1 บัญชี Google เปิดได้ 1 ลูกต่อรอบ'
   );
 
   lastWinnerId = latest?.id || null;

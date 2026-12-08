@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — data.js
+   HR Star Gift — data.js
    ชั้นเชื่อมข้อมูล (Data Layer) ที่หน้าจอเรียกใช้
    Phase 1: ใช้ DemoBackend (ข้อมูลสาธิตในเบราว์เซอร์)
    Phase 2: จะสลับไปใช้ AppwriteBackend โดยหน้าจอไม่ต้องแก้

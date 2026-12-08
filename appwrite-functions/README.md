@@ -1,6 +1,6 @@
 # Appwrite Functions (Phase 2–6)
 
-โฟลเดอร์นี้จะเก็บ Server-side Functions ของระบบ HR DRAGON BALL ซึ่งเป็นหัวใจด้านความปลอดภัย
+โฟลเดอร์นี้จะเก็บ Server-side Functions ของระบบ HR Star Gift ซึ่งเป็นหัวใจด้านความปลอดภัย
 
 ## ฟังก์ชันที่วางแผนไว้
 

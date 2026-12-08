@@ -1,5 +1,5 @@
 /**
- * HR DRAGON BALL - Phase 1 validation script
+ * HR Star Gift - Phase 1 validation script
  * ------------------------------------------------------------
  * ตรวจสอบความถูกต้องของโค้ดก่อนรันจริง โดยไม่ต้องติดตั้ง dependency ใด ๆ
  *
@@ -199,7 +199,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`${color.cyan}HR DRAGON BALL — ตรวจสอบโค้ด (Phase 1)${color.reset}`);
+  console.log(`${color.cyan}HR Star Gift — ตรวจสอบโค้ด (Phase 1)${color.reset}`);
   console.log(`${color.dim}โฟลเดอร์: ${ROOT}${color.reset}\n`);
 
   const files = await walk(ROOT);

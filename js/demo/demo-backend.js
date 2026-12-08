@@ -1,5 +1,5 @@
 /* ============================================================
-   HR DRAGON BALL — demo-backend.js  (ใช้เฉพาะโหมดสาธิต)
+   HR Star Gift — demo-backend.js  (ใช้เฉพาะโหมดสาธิต)
    ------------------------------------------------------------
    ⚠️ นี่คือ "ตัวจำลอง Backend" สำหรับ Phase 1 เพื่อทดสอบหน้าจอ
       ข้อมูลเก็บใน localStorage ของเบราว์เซอร์ และซิงก์ข้ามแท็บ
@@ -13,7 +13,7 @@ import { CONFIG } from '../config.js';
 
 const KEY = CONFIG.DEMO_STORAGE_KEY;
 const SESSION_KEY = CONFIG.DEMO_SESSION_KEY;
-const LOCK_KEY = 'hrdb.demo.lock.v1';
+const LOCK_KEY = 'hrsg.demo.lock.v1';
 const SCHEMA_VERSION = 1;
 
 /* ---------------------- Helpers ---------------------- */
@@ -166,7 +166,7 @@ function seedState() {
   /* ---------- รอบที่ 1: รอบที่จบแล้ว (เก็บประวัติ) ---------- */
   const r1 = {
     id: 'rnd_newyear_2569',
-    name: 'HR DRAGON BALL ปีใหม่ 2569',
+    name: 'HR Star Gift ปีใหม่ 2569',
     description: 'กิจกรรมสุ่มของขวัญปีใหม่สำหรับบุคลากร กองทรัพยากรบุคคล',
     status: 'COMPLETED',
     totalBalls: 40,
@@ -225,7 +225,7 @@ function seedState() {
   /* ---------- รอบที่ 2: รอบปัจจุบัน (กำลังเปิด) ---------- */
   const r2 = {
     id: 'rnd_hrday_2569',
-    name: 'HR DRAGON BALL งานกองทรัพยากรบุคคล 2569',
+    name: 'HR Star Gift งานกองทรัพยากรบุคคล 2569',
     description: 'กิจกรรมสุ่มรางวัลสำหรับผู้เข้าร่วมงาน กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
     status: 'ACTIVE',
     totalBalls: 60,
@@ -246,7 +246,7 @@ function seedState() {
     ['สมาร์ทโฟน iPhone 17 Pro Max', 'ของรางวัลใหญ่ประจำกิจกรรม', PRIZE_IMAGES.phone, 1],
     ['บัตรของขวัญ 1,000 บาท', 'บัตรของขวัญสำหรับช้อปปิ้งออนไลน์', PRIZE_IMAGES.giftcard, 5],
     ['กระบอกน้ำสแตนเลส HR', 'กระบอกน้ำเก็บอุณหภูมิ สกรีนโลโก้ HR', PRIZE_IMAGES.bottle, 12],
-    ['เสื้อ HR DRAGON BALL', 'เสื้อที่ระลึก Limited Edition', PRIZE_IMAGES.shirt, 15],
+    ['เสื้อ HR Star Gift', 'เสื้อที่ระลึก Limited Edition', PRIZE_IMAGES.shirt, 15],
     ['รางวัลพิเศษ', 'ของที่ระลึกพิเศษจากกองทรัพยากรบุคคล', PRIZE_IMAGES.special, 2]
   ].map(([title, description, imageUrl, quantity], i) => ({
     id: `prz_hrday_${i + 1}`,
@@ -310,7 +310,7 @@ function seedState() {
   /* ---------- รอบที่ 3: ฉบับร่าง ---------- */
   const r3 = {
     id: 'rnd_special_draft',
-    name: 'HR DRAGON BALL กิจกรรมพิเศษ',
+    name: 'HR Star Gift กิจกรรมพิเศษ',
     description: 'รอบสำหรับกิจกรรมพิเศษภายในหน่วยงาน (ฉบับร่าง)',
     status: 'DRAFT',
     totalBalls: 30,
@@ -362,7 +362,7 @@ let channel = null;
 function getChannel() {
   if (channel !== null) return channel;
   if (typeof BroadcastChannel === 'undefined') { channel = false; return channel; }
-  channel = new BroadcastChannel('hrdb-demo-events');
+  channel = new BroadcastChannel('hrsg-demo-events');
   return channel;
 }
 
@@ -374,7 +374,7 @@ function writeState(state, event = null) {
 function emit(type, detail = {}) {
   const payload = { type, detail, at: Date.now() };
   try { getChannel()?.postMessage(payload); } catch { /* ignore */ }
-  window.dispatchEvent(new CustomEvent('hrdb:realtime', { detail: payload }));
+  window.dispatchEvent(new CustomEvent('hrsg:realtime', { detail: payload }));
 }
 
 /* ---------------------- Auth / session ---------------------- */
@@ -1064,11 +1064,11 @@ export const DemoBackend = {
     const onStorage = (e) => {
       if (e.key === KEY) callback({ type: 'storage-sync', detail: {}, at: Date.now() });
     };
-    window.addEventListener('hrdb:realtime', onLocal);
+    window.addEventListener('hrsg:realtime', onLocal);
     window.addEventListener('storage', onStorage);
     return () => {
       if (bc) bc.removeEventListener('message', onMessage);
-      window.removeEventListener('hrdb:realtime', onLocal);
+      window.removeEventListener('hrsg:realtime', onLocal);
       window.removeEventListener('storage', onStorage);
     };
   }
