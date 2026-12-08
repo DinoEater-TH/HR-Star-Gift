@@ -1,0 +1,30 @@
+{
+  "id": "./",
+  "name": "HR DRAGON BALL — ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น",
+  "short_name": "HR DRAGON BALL",
+  "description": "ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น เข้าสู่ระบบด้วย Google แล้วเลือกเปิดลูกบอลดาวเพื่อลุ้นรับรางวัล",
+  "lang": "th",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#05060f",
+  "theme_color": "#05060f",
+  "categories": ["entertainment", "events"],
+  "icons": [
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

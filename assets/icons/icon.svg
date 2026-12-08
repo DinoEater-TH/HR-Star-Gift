@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HR DRAGON BALL icon">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="80%">
+      <stop offset="0" stop-color="#152750"/>
+      <stop offset=".6" stop-color="#0a1224"/>
+      <stop offset="1" stop-color="#04060d"/>
+    </radialGradient>
+    <radialGradient id="orbBody" cx="34%" cy="26%" r="82%">
+      <stop offset="0" stop-color="#ffefc4"/>
+      <stop offset=".18" stop-color="#ffd078"/>
+      <stop offset=".46" stop-color="#ff9f2a"/>
+      <stop offset=".78" stop-color="#f4740f"/>
+      <stop offset="1" stop-color="#b83f05"/>
+    </radialGradient>
+    <radialGradient id="orbShade" cx="50%" cy="50%" r="50%">
+      <stop offset=".6" stop-color="#7a1e00" stop-opacity="0"/>
+      <stop offset="1" stop-color="#5e1400" stop-opacity=".55"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6d8"/>
+      <stop offset=".5" stop-color="#ffd15c"/>
+      <stop offset="1" stop-color="#e9a01c"/>
+    </linearGradient>
+    <radialGradient id="starFill" cx="40%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#ffb08a"/>
+      <stop offset=".35" stop-color="#ff5a1f"/>
+      <stop offset="1" stop-color="#b71d00"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="11" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="squircle"><rect width="512" height="512" rx="112"/></clipPath>
+  </defs>
+  <g clip-path="url(#squircle)">
+    <rect width="512" height="512" fill="url(#bg)"/>
+    <g fill="#ffe6a6" opacity=".7">
+      <circle cx="96" cy="88" r="2.5"/><circle cx="422" cy="104" r="2"/><circle cx="392" cy="404" r="2.6"/><circle cx="120" cy="420" r="1.8"/><circle cx="452" cy="250" r="1.6"/><circle cx="70" cy="270" r="1.6"/>
+    </g>
+    <circle cx="256" cy="268" r="152" fill="none" stroke="url(#gold)" stroke-width="2" opacity=".4" stroke-dasharray="3 14"/>
+    <g opacity=".35" stroke="url(#gold)" stroke-width="3" stroke-linecap="round">
+      <path d="M256 30v26M256 478v26M30 256h26M456 256h26"/>
+      <path d="M90 90l18 18M422 90l-18 18M90 422l18-18M422 422l-18-18"/>
+    </g>
+    <g filter="url(#glow)">
+      <circle cx="256" cy="264" r="120" fill="url(#orbBody)"/>
+      <circle cx="256" cy="264" r="120" fill="url(#orbShade)"/>
+      <g fill="url(#starFill)" stroke="#8f1a00" stroke-width="1.2">
+        <polygon points="256,222 261.4,236 276.4,237.2 264.8,247.2 268.4,261.8 256,253.6 243.6,261.8 247.2,247.2 235.6,237.2 250.6,236"/>
+        <polygon points="256,292 261.4,306 276.4,307.2 264.8,317.2 268.4,331.8 256,323.6 243.6,331.8 247.2,317.2 235.6,307.2 250.6,306" transform="scale(.86) translate(42 56)"/>
+        <polygon points="204,208 208.4,219.6 220.4,220.6 211.2,228.6 214.2,240.4 204,233.8 193.8,240.4 196.8,228.6 187.6,220.6 199.6,219.6" transform="scale(.9) translate(24 26)"/>
+        <polygon points="308,238 312.4,249.6 324.4,250.6 315.2,258.6 318.2,270.4 308,263.8 297.8,263.8 300.8,252.6 291.6,244.6 303.6,243.6" transform="scale(.8) translate(66 66)"/>
+      </g>
+      <ellipse cx="200" cy="180" rx="42" ry="25" fill="#fff" opacity=".4" transform="rotate(-26 200 180)"/>
+      <circle cx="256" cy="264" r="119" fill="none" stroke="#ffe6ae" stroke-width="2.5" opacity=".75"/>
+    </g>
+  </g>
+</svg>

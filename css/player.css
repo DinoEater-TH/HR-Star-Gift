@@ -1,0 +1,374 @@
+/* ============================================================
+   HR DRAGON BALL — player.css
+   หน้าผู้เล่น: สถานะ สิทธิ์ กริดลูกบอลดาว ประวัติ และหน้าผลรางวัล
+   ============================================================ */
+
+.player-main { flex: 1; padding: 26px 0 64px; }
+
+/* ---------------------- แถบสถานะผู้เล่น ---------------------- */
+.player-hero {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: clamp(18px, 2.6vw, 26px);
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(255, 205, 100, 0.16);
+  background:
+    radial-gradient(520px 200px at 0% 0%, rgba(255, 160, 40, 0.14), transparent 70%),
+    linear-gradient(120deg, rgba(19, 32, 64, 0.88), rgba(8, 14, 29, 0.9));
+  box-shadow: var(--shadow-1);
+}
+.player-hero::after {
+  content: "";
+  position: absolute;
+  width: 260px;
+  height: 260px;
+  right: -80px;
+  top: -120px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 180, 60, 0.14), transparent 68%);
+  pointer-events: none;
+}
+.ph-user { display: flex; align-items: center; gap: 15px; min-width: 0; position: relative; z-index: 1; }
+.ph-avatar {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  flex: none;
+  border: 2px solid rgba(255, 205, 100, 0.45);
+  box-shadow: 0 0 30px rgba(255, 160, 40, 0.25);
+  object-fit: cover;
+  background: #16233f;
+}
+.ph-avatar-fallback {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.ph-name { font-family: var(--font-display); font-size: clamp(19px, 2.4vw, 24px); font-weight: 700; line-height: 1.25; }
+.ph-email { font-size: 12.5px; color: var(--muted); word-break: break-all; }
+.ph-tags { display: flex; gap: 8px; margin-top: 7px; flex-wrap: wrap; }
+.ph-tag {
+  font-size: 10.5px;
+  line-height: 1.5;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(160, 185, 255, 0.18);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+.ph-tag svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.ph-tag.gold { color: var(--gold); border-color: rgba(255, 205, 100, 0.28); background: rgba(255, 190, 70, 0.07); }
+
+.player-stats { display: flex; gap: 10px; flex-wrap: wrap; position: relative; z-index: 1; }
+.ps-item {
+  min-width: 104px;
+  padding: 11px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(160, 185, 255, 0.11);
+  background: rgba(5, 9, 20, 0.42);
+}
+.ps-item .ps-label { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.ps-item .ps-label svg { width: 13px; height: 13px; color: var(--gold); }
+.ps-item .ps-value { font-family: var(--font-display); font-size: 24px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.ps-item .ps-value small { font-size: 11px; font-weight: 400; color: var(--muted); margin-left: 3px; }
+.ps-item.gold .ps-value { color: var(--gold); }
+.ps-item.ok .ps-value { color: var(--ok); }
+
+/* ---------------------- เลย์เอาต์ ---------------------- */
+.play-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 0.72fr);
+  gap: 20px;
+  align-items: start;
+}
+.play-panel { min-height: 360px; }
+.play-side { display: grid; gap: 16px; }
+.side-card { padding: 20px; }
+.side-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.side-title .pt-icon { width: 28px; height: 28px; border-radius: 8px; }
+.side-title .pt-icon svg { width: 14px; height: 14px; }
+
+.rule-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
+.rule-list li {
+  position: relative;
+  padding-left: 17px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.rule-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(255, 200, 80, 0.6);
+}
+.rule-list strong { color: var(--ink-2); }
+
+.mini-prize-list { display: grid; gap: 9px; }
+.mini-prize {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(160, 185, 255, 0.07);
+}
+.mini-prize img { width: 38px; height: 38px; object-fit: contain; flex: none; }
+.mini-prize .mp-info { flex: 1; min-width: 0; }
+.mini-prize .mp-title { font-size: 12.5px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-prize .mp-sub { font-size: 10.5px; color: var(--muted-2); }
+.mini-prize .mp-remain {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 200, 90, 0.09);
+  border: 1px solid rgba(255, 200, 90, 0.18);
+  border-radius: 8px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+
+/* ---------------------- กล่องเลือกบอล ---------------------- */
+.play-head { display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+.play-head h2 { font-size: clamp(20px, 2.3vw, 24px); font-weight: 700; }
+.play-head p { font-size: 13px; color: var(--muted); margin-top: 3px; }
+.remaining-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 205, 100, 0.26);
+  background: rgba(255, 190, 70, 0.08);
+  color: var(--gold);
+  white-space: nowrap;
+}
+.remaining-chip strong { font-size: 15px; }
+.remaining-chip svg { width: 14px; height: 14px; }
+
+.selection-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  margin: 12px 0 16px;
+  border-radius: 11px;
+  background: rgba(255, 190, 70, 0.06);
+  border: 1px dashed rgba(255, 190, 70, 0.22);
+  color: #ecd9b3;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.selection-note svg { width: 15px; height: 15px; color: var(--gold); flex: none; }
+
+.ball-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+  gap: 2px 4px;
+}
+.ball-grid .ball-tile { padding: 7px 4px 6px; border-radius: 14px; }
+.ball-grid .ball-orb { max-width: 76px; }
+
+.ball-grid-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(160, 185, 255, 0.08);
+  font-size: 11.5px;
+  color: var(--muted-2);
+}
+.live-dot { display: inline-flex; align-items: center; gap: 6px; }
+.live-dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+  animation: pulse-dot 1.8s infinite;
+}
+
+/* ---------------------- สถานะต่างๆ ---------------------- */
+.notice-banner {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 205, 100, 0.25);
+  background:
+    radial-gradient(300px 120px at 10% 0%, rgba(255, 180, 60, 0.14), transparent 70%),
+    rgba(20, 30, 56, 0.55);
+  margin-bottom: 18px;
+}
+.notice-banner .nb-icon {
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 190, 70, 0.12);
+  border: 1px solid rgba(255, 200, 90, 0.25);
+  color: var(--gold);
+}
+.notice-banner .nb-icon svg { width: 20px; height: 20px; }
+.notice-banner h3 { font-size: 16.5px; margin-bottom: 3px; }
+.notice-banner p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.notice-banner--danger { border-color: rgba(255, 107, 107, 0.3); }
+.notice-banner--danger .nb-icon { background: rgba(255, 107, 107, 0.1); border-color: rgba(255, 107, 107, 0.3); color: var(--danger); }
+.notice-banner--exhausted { animation: exhausted-glow 4s ease-in-out infinite; }
+
+.my-result-card {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 205, 100, 0.32);
+  background:
+    radial-gradient(360px 160px at 0% 0%, rgba(255, 190, 70, 0.16), transparent 70%),
+    linear-gradient(150deg, rgba(28, 41, 76, 0.7), rgba(10, 17, 34, 0.7));
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+.my-result-card img { width: 92px; height: 92px; object-fit: contain; flex: none; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.4)); }
+.my-result-card .mrc-label { font-size: 10.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.my-result-card .mrc-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-top: 1px; }
+.my-result-card .mrc-sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.my-result-card .mrc-actions { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+
+.empty-play {
+  text-align: center;
+  padding: 34px 18px;
+}
+.empty-play .ep-icon { width: 64px; height: 64px; margin: 0 auto 14px; color: var(--muted-2); opacity: 0.7; }
+.empty-play .ep-icon svg { width: 64px; height: 64px; }
+
+/* ---------------------- ประวัติ ---------------------- */
+.history-card { padding: clamp(18px, 2.4vw, 24px); }
+.history-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.history-head h2 { font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 9px; }
+.history-head h2 svg { width: 19px; height: 19px; color: var(--gold); }
+.history-list { display: grid; gap: 8px; }
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 15px;
+  border-radius: 13px;
+  border: 1px solid rgba(160, 185, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+}
+.history-row .hr-ball {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  color: #3a1a02;
+  background: radial-gradient(circle at 35% 30%, #ffe1a3, #ffa52e 55%, #e9740c);
+  box-shadow: 0 0 18px rgba(255, 160, 40, 0.25);
+}
+.history-row .hr-main { flex: 1; min-width: 0; }
+.history-row .hr-title { font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.history-row .hr-sub { font-size: 11.5px; color: var(--muted-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row .hr-prize { font-size: 12px; text-align: right; }
+.history-row .hr-prize.win { color: var(--gold); font-weight: 600; }
+.history-row .hr-prize.lose { color: var(--muted-2); }
+.history-row .hr-date { font-size: 11px; color: var(--muted-2); white-space: nowrap; }
+
+/* ---------------------- หน้าผลลัพธ์ ---------------------- */
+.result-headline { display: grid; justify-items: center; text-align: center; }
+.result-glow-ring {
+  position: absolute;
+  width: min(430px, 86vw);
+  height: min(430px, 86vw);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 175, 50, 0.22), transparent 68%);
+  pointer-events: none;
+  z-index: 0;
+}
+.result-note {
+  margin-top: 16px;
+  font-size: 11.5px;
+  color: var(--muted-2);
+  text-align: center;
+  position: relative;
+  z-index: 2;
+}
+.result-empty-title {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 800;
+  color: var(--ink-2);
+  line-height: 1.1;
+}
+.result-empty-sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
+
+/* ---------------------- Responsive ---------------------- */
+@media (max-width: 1020px) {
+  .play-layout { grid-template-columns: 1fr; }
+  .play-side { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 720px) {
+  .player-main { padding-top: 16px; }
+  .player-hero { padding: 16px; gap: 16px; }
+  .ph-avatar { width: 54px; height: 54px; }
+  .player-stats { width: 100%; }
+  .ps-item { flex: 1; min-width: 0; padding: 9px 12px; }
+  .ps-item .ps-label { font-size: 10px; }
+  .ps-item .ps-value { font-size: 20px; }
+  .play-side { grid-template-columns: 1fr; }
+  .ball-grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 0 2px; }
+  .ball-grid .ball-orb { max-width: 62px; }
+  .my-result-card .mrc-actions { margin-left: 0; width: 100%; }
+  .my-result-card .mrc-actions .btn { flex: 1; }
+  .history-row { flex-wrap: wrap; gap: 8px 12px; }
+  .history-row .hr-date { margin-left: 52px; }
+  .history-row .hr-prize { margin-left: auto; }
+  .reveal-stage { min-height: 380px; }
+}
+@media (max-width: 390px) {
+  .player-stats .ps-item { padding: 8px 10px; }
+  .ps-item .ps-label svg { display: none; }
+  .ball-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
+  .ball-grid .ball-orb { max-width: 56px; }
+}

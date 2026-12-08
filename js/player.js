@@ -1,0 +1,588 @@
+/* ============================================================
+   HR DRAGON BALL — player.js
+   หน้าเล่นเกม: เลือกลูกบอล เปิดผลรางวัล และอัปเดตเรียลไทม์
+   ============================================================ */
+
+import { initShell, renderHeaderUser, friendlyError, sound } from './app.js';
+import { Data } from './data.js';
+import { requireAuth, logout, getSession } from './auth.js';
+import {
+  esc, formatNumber, orbSVG, prizeImage, toast, confirmDialog,
+  icon, hydrateIcons, formatDate, statusPill, relativeTime
+} from './ui.js';
+
+initShell();
+
+const els = {
+  status: document.getElementById('player-status'),
+  panel: document.getElementById('play-panel'),
+  side: document.getElementById('play-side'),
+  sidePrizes: document.getElementById('side-prizes'),
+  history: document.getElementById('history-section'),
+  reveal: document.getElementById('reveal-layer'),
+  stage: document.getElementById('reveal-stage'),
+  close: document.getElementById('reveal-close'),
+  flash: document.getElementById('flash-white'),
+  confetti: document.getElementById('fx-confetti')
+};
+
+let session = null;
+let state = null;
+let busy = false;
+let visibleBalls = 120;
+let refreshTimer = null;
+let confettiRaf = 0;
+
+boot();
+
+async function boot() {
+  session = await requireAuth();
+  if (!session) return;
+  if (session.forbidden) { window.location.replace('index.html'); return; }
+
+  renderHeaderUser(document.getElementById('header-user'), session);
+  hydrateIcons();
+
+  document.getElementById('btn-logout')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'ออกจากระบบ',
+      message: 'ต้องการออกจากระบบหรือไม่? คุณสามารถเข้าสู่ระบบใหม่ได้ทุกเมื่อด้วยบัญชี Google เดิม',
+      confirmText: 'ออกจากระบบ',
+      danger: true
+    });
+    if (ok) logout('index.html');
+  });
+
+  els.close?.addEventListener('click', closeReveal);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && els.reveal.classList.contains('is-open') && !els.close.classList.contains('hidden')) {
+      closeReveal();
+    }
+  });
+
+  await loadState();
+  setupRealtime();
+}
+
+/* ---------------------- โหลดข้อมูล ---------------------- */
+async function loadState({ toastError = true } = {}) {
+  try {
+    state = await Data.getPlayerState();
+    renderAll();
+  } catch (err) {
+    console.error(err);
+    if (toastError) toast(friendlyError(err), 'error', 'โหลดข้อมูลไม่สำเร็จ');
+    if (!state) {
+      els.panel.innerHTML = `
+        <div class="empty-play">
+          <h2 style="font-size:20px">ไม่สามารถโหลดข้อมูลได้</h2>
+          <p class="muted mt-8" style="font-size:13px">${esc(friendlyError(err))}</p>
+          <button class="btn btn-ghost btn-sm mt-16" onclick="location.reload()">ลองอีกครั้ง</button>
+        </div>`;
+    }
+  }
+}
+
+function setupRealtime() {
+  Data.subscribe((event) => {
+    if (!['ball-opened', 'round-started', 'round-created', 'round-completed', 'round-updated', 'prize-saved', 'prize-deleted', 'settings-updated', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => loadState({ toastError: false }), 420);
+  });
+}
+
+/* ---------------------- เรนเดอร์ ---------------------- */
+function renderAll() {
+  const r = state?.round;
+  const user = state?.session?.user || session?.user;
+  const used = !!state?.myPlay;
+
+  renderStatus(user, used);
+
+  if (!r) return renderNoRound();
+
+  const exhausted = r.status === 'PRIZES_EXHAUSTED' || r.remainingPrizes <= 0;
+  renderSidePrizes(exhausted);
+  renderHistory();
+
+  if (r.status === 'DRAFT' || r.status === 'READY') {
+    renderNotStarted(r);
+    return;
+  }
+  if (exhausted) {
+    renderExhausted(r);
+    return;
+  }
+  if (used) {
+    renderAlreadyPlayed(r);
+    return;
+  }
+  renderBallGrid(r);
+}
+
+function renderStatus(user, used) {
+  const r = state?.round;
+  const remainingBalls = r
+    ? (r.status === 'PRIZES_EXHAUSTED' ? 0 : state.stats.remainingBalls)
+    : 0;
+  const remainingPrizes = r ? state.stats.remainingPrizes : 0;
+  const avatar = user?.avatarUrl
+    ? `<img class="ph-avatar" src="${esc(user.avatarUrl)}" alt="">`
+    : `<span class="ph-avatar ph-avatar-fallback">${esc((user?.name || '?').slice(0, 1))}</span>`;
+
+  els.status.innerHTML = `
+    <div class="player-hero">
+      <div class="ph-user">
+        ${avatar}
+        <div class="min-w-0">
+          <div class="ph-name">สวัสดี, ${esc(user?.name || 'ผู้เล่น')}</div>
+          <div class="ph-email">${esc(user?.email || '')}</div>
+          <div class="ph-tags">
+            <span class="ph-tag gold">${icon('user')} ผู้เล่น</span>
+            ${r ? `<span class="ph-tag">${icon('calendar')} ${esc(r.name)}</span>` : ''}
+            ${r ? statusPill(r.status) : ''}
+          </div>
+        </div>
+      </div>
+      <div class="player-stats">
+        <div class="ps-item gold">
+          <span class="ps-label">${icon('ball')} ลูกบอลคงเหลือ</span>
+          <span class="ps-value">${formatNumber(remainingBalls)}<small>ลูก</small></span>
+        </div>
+        <div class="ps-item">
+          <span class="ps-label">${icon('gift')} รางวัลคงเหลือ</span>
+          <span class="ps-value">${formatNumber(remainingPrizes)}<small>ชิ้น</small></span>
+        </div>
+        <div class="ps-item ${used ? '' : 'ok'}">
+          <span class="ps-label">${icon('target')} สิทธิ์ของคุณ</span>
+          <span class="ps-value">${used ? '0' : '1'}<small>/ 1</small></span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderNoRound() {
+  els.panel.innerHTML = `
+    <div class="empty-play">
+      <div class="ep-icon">${icon('ball')}</div>
+      <h2 style="font-size:22px">ยังไม่มีรอบกิจกรรมที่เปิดอยู่</h2>
+      <p class="muted mt-8" style="font-size:13.5px">กรุณารอการประกาศจากกองทรัพยากรบุคคล แล้วกลับมาใหม่อีกครั้ง</p>
+      <a class="btn btn-ghost btn-sm mt-16" href="index.html">กลับหน้าแรก</a>
+    </div>`;
+  els.history.innerHTML = '';
+  if (els.sidePrizes) els.sidePrizes.classList.add('hidden');
+}
+
+function renderNotStarted(r) {
+  els.panel.innerHTML = `
+    <div class="notice-banner">
+      <div class="nb-icon">${icon('clock')}</div>
+      <div>
+        <h3>รอบกิจกรรมยังไม่เปิดให้เล่น</h3>
+        <p>${esc(r.name)} — สถานะปัจจุบัน: ${esc(r.status === 'DRAFT' ? 'ฉบับร่าง' : 'พร้อมเริ่ม')}<br>
+        กรุณารอผู้ดูแลระบบกดเริ่มเกม เมื่อเริ่มแล้วลูกบอลจะปรากฏที่นี่ทันที</p>
+      </div>
+    </div>
+    <div class="empty-play">
+      <div class="ep-icon">${icon('lock')}</div>
+      <p class="muted">ยังไม่สามารถเลือกเปิดลูกบอลได้ในขณะนี้</p>
+    </div>`;
+}
+
+function renderExhausted(r) {
+  els.panel.innerHTML = `
+    <div class="notice-banner notice-banner--exhausted">
+      <div class="nb-icon">${icon('trophy')}</div>
+      <div>
+        <h3>รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว</h3>
+        <p>รอบ "${esc(r.name)}" ได้แจกของรางวัลครบ ${formatNumber(r.totalPrizes)} ชิ้นแล้ว
+        ลูกบอลที่เหลือถูกปิดชั่วคราว ผู้ดูแลระบบจะเริ่มรอบใหม่ให้ทุกท่านได้ร่วมสนุกอีกครั้ง</p>
+      </div>
+    </div>
+    <div class="empty-play">
+      <div class="ep-icon">${icon('ball')}</div>
+      <p class="muted">ขอบคุณทุกท่านที่ร่วมสนุกกับ HR DRAGON BALL</p>
+      <a class="btn btn-outline-gold btn-sm mt-16" href="board.html">${icon('tv')} ดูรายชื่อผู้โชคดี</a>
+    </div>`;
+}
+
+function renderAlreadyPlayed(r) {
+  const play = state.myPlay;
+  const won = !!play.prizeTitle;
+  els.panel.innerHTML = `
+    <div class="play-head">
+      <div>
+        <h2>คุณได้ใช้สิทธิ์ในรอบนี้แล้ว</h2>
+        <p>1 บัญชี Google เปิดลูกบอลได้ 1 ลูกต่อ 1 รอบกิจกรรม</p>
+      </div>
+      <span class="remaining-chip">${icon('ball')} เหลือ <strong>${formatNumber(state.stats.remainingBalls)}</strong> ลูก</span>
+    </div>
+
+    <div class="my-result-card">
+      ${won
+        ? `${prizeImage({ imageUrl: play.prizeImageUrl, title: play.prizeTitle })}`
+        : `<div style="width:92px;height:92px;flex:none;display:grid;place-items:center;opacity:.45">${orbSVG({ stars: ((play.ballNumber - 1) % 7) + 1 })}</div>`}
+      <div style="flex:1;min-width:160px">
+        <div class="mrc-label">${won ? 'รางวัลของคุณ' : 'ผลการเปิดลูกบอล'}</div>
+        <div class="mrc-title">${won ? esc(play.prizeTitle) : 'ไม่ได้รับรางวัล'}</div>
+        <div class="mrc-sub">ลูกบอลหมายเลข ${esc(String(play.ballNumber))} · เปิดเมื่อ ${esc(formatDate(play.playedAt))}</div>
+      </div>
+      <div class="mrc-actions">
+        ${won ? `<a class="btn btn-primary btn-sm" href="board.html">${icon('tv')} ดูกระดานผู้โชคดี</a>` : ''}
+        <button class="btn btn-ghost btn-sm" id="btn-history">${icon('history')} ประวัติของฉัน</button>
+      </div>
+    </div>
+
+    ${won ? `
+      <div class="notice-banner">
+        <div class="nb-icon">${icon('trophy')}</div>
+        <div>
+          <h3>ขอแสดงความยินดี!</h3>
+          <p>กรุณาติดต่อเจ้าหน้าที่กองทรัพยากรบุคคลเพื่อรับของรางวัล โดยแสดงชื่อและอีเมลของท่านในระบบ</p>
+        </div>
+      </div>` : ''}
+
+    <div class="ball-grid-footer" style="margin-top:4px">
+      <span class="live-dot">สถานะลูกบอลอัปเดตแบบเรียลไทม์</span>
+      <a href="board.html" class="gold" style="font-size:11.5px">ติดตามผู้โชคดีคนอื่น →</a>
+    </div>`;
+
+  els.panel.querySelector('#btn-history')?.addEventListener('click', () => {
+    els.history.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  // แสดงลูกบอลที่เหลือแบบอ่านอย่างเดียวเพื่อให้เห็นภาพรวม
+  if (state.balls.length) {
+    const mini = document.createElement('div');
+    mini.className = 'ball-grid mt-16';
+    mini.style.opacity = '0.4';
+    mini.innerHTML = displayOrder(state.balls).slice(0, 12).map((b) => `
+      <div class="ball-tile is-hot" aria-hidden="true" style="cursor:default;${floatVars(b)}">
+        <span class="ball-orb">${orbSVG({ stars: starsForBall(b) })}</span>
+      </div>`).join('');
+    els.panel.appendChild(mini);
+  }
+}
+
+function renderBallGrid(r) {
+  const balls = state.balls;
+  const shown = displayOrder(balls).slice(0, visibleBalls);
+  const hasMore = balls.length > shown.length;
+
+  els.panel.innerHTML = `
+    <div class="play-head">
+      <div>
+        <h2>เลือกลูกบอลดาว 1 ลูก</h2>
+        <p>แตะที่ลูกบอลที่คุณถูกใจ — มีสิทธิ์เพียงครั้งเดียวในรอบนี้</p>
+      </div>
+      <span class="remaining-chip">${icon('ball')} เหลือ <strong>${formatNumber(balls.length)}</strong> ลูก</span>
+    </div>
+
+    <div class="selection-note">
+      ${icon('info')}
+      <span>เมื่อกดเปิดแล้ว จะไม่สามารถเปลี่ยนลูกหรือเปิดซ้ำได้ และลูกบอลจะหายไปจากหน้าจอผู้เล่นทุกคนทันที</span>
+    </div>
+
+    <div class="ball-grid" id="ball-grid">
+      ${shown.map((b) => `
+        <button type="button" class="ball-tile is-hot" data-ball-id="${esc(b.id)}" data-number="${esc(String(b.number))}"
+                style="${floatVars(b)}"
+                aria-label="เปิดลูกบอลหมายเลข ${esc(String(b.number))}">
+          <span class="ball-orb">${orbSVG({ stars: starsForBall(b) })}</span>
+        </button>`).join('')}
+    </div>
+
+    ${hasMore ? `<div class="text-center mt-16"><button class="btn btn-ghost btn-sm" id="btn-more">แสดงลูกบอลเพิ่ม (${formatNumber(balls.length - shown.length)} ลูก)</button></div>` : ''}
+
+    <div class="ball-grid-footer">
+      <span class="live-dot">อัปเดตเรียลไทม์ทุกอุปกรณ์</span>
+      <span>ทั้งหมด ${formatNumber(balls.length)} ลูก · ทุกลูกมีโอกาสได้รับรางวัลเท่ากัน</span>
+    </div>`;
+
+  els.panel.querySelectorAll('[data-ball-id]').forEach((btn) => {
+    btn.addEventListener('click', () => handleOpenBall(btn.dataset.ballId, Number(btn.dataset.number)));
+  });
+  els.panel.querySelector('#btn-more')?.addEventListener('click', () => {
+    visibleBalls += 120;
+    renderBallGrid(r);
+  });
+}
+
+function renderSidePrizes(exhausted) {
+  if (!els.sidePrizes) return;
+  const prizes = state?.prizes || [];
+  els.sidePrizes.innerHTML = `
+    <h3 class="side-title">
+      <span class="pt-icon">${icon('gift')}</span>
+      รางวัลในรอบนี้
+    </h3>
+    ${exhausted ? `<div class="form-note" style="font-size:12px">รางวัลถูกแจกครบแล้ว</div>` : ''}
+    <div class="mini-prize-list">
+      ${prizes.map((p) => `
+        <div class="mini-prize">
+          ${prizeImage(p)}
+          <div class="mp-info">
+            <div class="mp-title">${esc(p.title)}</div>
+            <div class="mp-sub">แจกแล้ว ${formatNumber(p.awarded)} / ${formatNumber(p.quantity)} ชิ้น</div>
+          </div>
+          <span class="mp-remain">เหลือ ${formatNumber(p.remaining)}</span>
+        </div>`).join('') || '<p class="muted" style="font-size:12.5px">ยังไม่มีข้อมูลรางวัล</p>'}
+    </div>`;
+}
+
+function renderHistory() {
+  const history = state?.myHistory || [];
+  if (!els.history) return;
+  els.history.innerHTML = `
+    <div class="card history-card">
+      <div class="history-head">
+        <h2>${icon('history')} ประวัติการเล่นของฉัน</h2>
+        <span class="muted" style="font-size:12px">ทั้งหมด ${formatNumber(history.length)} ครั้ง</span>
+      </div>
+      ${history.length ? `
+        <div class="history-list">
+          ${history.map((h) => `
+            <div class="history-row">
+              <span class="hr-ball">#${esc(String(h.ballNumber))}</span>
+              <div class="hr-main">
+                <div class="hr-title">${esc(h.roundName)}</div>
+                <div class="hr-sub">ลูกบอลหมายเลข ${esc(String(h.ballNumber))} · ${esc(formatDate(h.playedAt))}</div>
+              </div>
+              <span class="hr-prize ${h.prizeTitle ? 'win' : 'lose'}">${h.prizeTitle ? `🎁 ${esc(h.prizeTitle)}` : 'ไม่ได้รับรางวัล'}</span>
+              <span class="hr-date">${relativeTime(h.playedAt)}</span>
+            </div>`).join('')}
+        </div>` : `
+        <p class="muted" style="font-size:13px;text-align:center;padding:18px 0">
+          ยังไม่มีประวัติการเล่น — เมื่อคุณเปิดลูกบอลแล้ว ประวัติจะแสดงที่นี่
+        </p>`}
+    </div>`;
+}
+
+/* ---------------------- เปิดลูกบอล ---------------------- */
+async function handleOpenBall(ballId, number) {
+  if (busy) return;
+  busy = true;
+  els.panel.querySelectorAll('[data-ball-id]').forEach((b) => { b.disabled = true; });
+
+  const started = Date.now();
+  showCharge(number);
+  sound.charge();
+
+  let result = null;
+  let failure = null;
+  try {
+    result = await Data.openBall(ballId);
+  } catch (err) {
+    failure = err;
+  }
+
+  const minShow = 2300;
+  const wait = Math.max(0, minShow - (Date.now() - started));
+  await new Promise((r) => setTimeout(r, wait));
+
+  if (failure) {
+    closeReveal(true);
+    busy = false;
+    toast(friendlyError(failure), 'error', 'เปิดลูกบอลไม่สำเร็จ');
+    await loadState({ toastError: false });
+    return;
+  }
+
+  // แฟลชขาวก่อนเผยผล
+  els.flash.classList.remove('is-firing');
+  void els.flash.offsetWidth;
+  els.flash.classList.add('is-firing');
+  await new Promise((r) => setTimeout(r, 260));
+
+  showResult(result, number);
+  if (result.hasPrize) {
+    sound.win();
+    fireConfetti();
+  } else {
+    sound.lose();
+  }
+  busy = false;
+  await loadState({ toastError: false });
+}
+
+function showCharge(number) {
+  els.close.classList.add('hidden');
+  els.stage.innerHTML = `
+    <div class="charge-rays" aria-hidden="true"></div>
+    <div class="energy-ring" aria-hidden="true"></div>
+    <div class="energy-ring" aria-hidden="true"></div>
+    <div class="energy-ring" aria-hidden="true"></div>
+    <div class="charge-orb">
+      ${orbSVG({ stars: starsFor(number) })}
+    </div>
+    <div class="charge-label">OPENING BALL #${esc(String(number))}…</div>`;
+  els.reveal.classList.add('is-open');
+}
+
+function showResult(result, number) {
+  const playerName = result.playerName || state?.session?.user?.name || session?.user?.name || 'ผู้เล่น';
+  els.close.classList.remove('hidden');
+
+  if (result.hasPrize) {
+    els.stage.innerHTML = `
+      <div class="result-glow-ring" aria-hidden="true"></div>
+      <div class="result-stage">
+        <div class="result-badge">CONGRATULATIONS!</div>
+        <h2 class="result-title">ยินดีด้วย!</h2>
+        <p class="result-sub"><span class="result-player">${esc(playerName)}</span> ได้รับรางวัล</p>
+        <div class="result-prize">
+          <img src="${esc(result.prize.imageUrl || 'assets/images/prizes/prize-default.svg')}" alt="${esc(result.prize.title)}"
+               onerror="this.src='assets/images/prizes/prize-default.svg'">
+          <div class="rp-label">YOUR PRIZE</div>
+          <div class="rp-name">${esc(result.prize.title)}</div>
+          ${result.prize.description ? `<div class="rp-desc">${esc(result.prize.description)}</div>` : ''}
+        </div>
+        <div class="reveal-actions">
+          <a class="btn btn-primary" href="board.html">${icon('tv')} ดูกระดานผู้โชคดี</a>
+          <button type="button" class="btn btn-ghost" data-close>ปิด</button>
+        </div>
+        <p class="result-note">บันทึกผลรางวัลเรียบร้อยแล้ว · ลูกบอลหมายเลข ${esc(String(number))} · รางวัลคงเหลือ ${formatNumber(result.remainingPrizes)} ชิ้น</p>
+      </div>`;
+  } else {
+    els.stage.innerHTML = `
+      <div class="result-glow-ring" style="opacity:.4" aria-hidden="true"></div>
+      <div class="result-stage">
+        <div class="result-empty-orb">${orbSVG({ stars: starsFor(number) })}</div>
+        <h2 class="result-empty-title">เสียใจด้วย</h2>
+        <p class="result-empty-sub">คุณไม่ได้รับรางวัลในครั้งนี้</p>
+        <div class="reveal-actions">
+          <button type="button" class="btn btn-primary" data-close>รับทราบ</button>
+          <a class="btn btn-ghost" href="board.html">${icon('tv')} ดูผู้โชคดี</a>
+        </div>
+        <p class="result-note">ลูกบอลหมายเลข ${esc(String(number))} · ยังมีรางวัลเหลือ ${formatNumber(result.remainingPrizes)} ชิ้นสำหรับผู้เล่นท่านอื่น</p>
+      </div>`;
+  }
+
+  els.stage.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeReveal()));
+  hydrateIcons(els.stage);
+}
+
+function closeReveal(immediate = false) {
+  els.reveal.classList.remove('is-open');
+  if (!immediate) {
+    setTimeout(() => { if (!els.reveal.classList.contains('is-open')) els.stage.innerHTML = ''; }, 400);
+  } else {
+    els.stage.innerHTML = '';
+  }
+  els.close.classList.add('hidden');
+  stopConfetti();
+}
+
+function starsFor(number) {
+  const n = Number(number) || 1;
+  return ((n - 1) % 7) + 1;
+}
+
+/** คีย์สุ่มแบบคงที่จาก id ลูกบอล — ลำดับเดิมทุกครั้งที่เรนเดอร์ ไม่กระโดดเมื่อมีคนเปิดลูกอื่น */
+function ballOrderKey(ballId) {
+  let h = 2166136261;
+  const s = String(ballId || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  // ตัวผสมค่าสุดท้าย (murmur-style) เพื่อให้ id ที่ต่างกันแค่ตัวท้ายยังกระจายทั่วช่วงค่า
+  h ^= h >>> 16;
+  h = Math.imul(h, 2246822507);
+  h ^= h >>> 13;
+  h = Math.imul(h, 3266489909);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/** เรียงลูกบอลให้ไม่เห็นลำดับหมายเลข (ผู้เล่นไม่เห็นหมายเลขบนหน้าจอ) */
+function displayOrder(balls) {
+  return [...balls].sort((a, b) => ballOrderKey(a.id) - ballOrderKey(b.id));
+}
+
+/** จำนวนดาวบนลูกบอลตอนแสดงกริด — สุ่มตามลูก ไม่เรียงตามหมายเลข (ฉากเฉลยผลยังใช้ starsFor ตามหมายเลขลูกที่เปิด) */
+function starsForBall(ball) {
+  return (ballOrderKey(ball?.id) % 7) + 1;
+}
+
+/** กำหนดจังหวะลอยของลูกบอลแต่ละลูกให้ไม่พร้อมกัน เพื่อให้ดูเหมือนสุ่มจริง */
+function floatVars(ball) {
+  const k = ballOrderKey(ball?.id);
+  const dur = (4.8 + (k % 31) / 10).toFixed(1);
+  const delay = (((k >>> 5) % 83) / 10).toFixed(1);
+  return `--float-dur:${dur}s;--float-delay:-${delay}s`;
+}
+
+/* ---------------------- คอนเฟตตี ---------------------- */
+function fireConfetti() {
+  const canvas = els.confetti;
+  if (!canvas) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  canvas.classList.remove('hidden');
+  const ctx = canvas.getContext('2d');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = window.innerWidth * dpr;
+  canvas.height = window.innerHeight * dpr;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const colors = ['#ffd76a', '#ff9f1c', '#fff3d1', '#ff6b2c', '#ffffff', '#f5b52a', '#7fb0ff'];
+  const particles = Array.from({ length: 170 }, () => {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = Math.random() * 9 + 3;
+    return {
+      x: window.innerWidth / 2,
+      y: window.innerHeight * 0.46,
+      vx: Math.cos(angle) * speed * (Math.random() * 0.9 + 0.3),
+      vy: Math.sin(angle) * speed - Math.random() * 5,
+      size: Math.random() * 7 + 3,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI,
+      vr: (Math.random() - 0.5) * 0.28,
+      life: 1,
+      decay: Math.random() * 0.007 + 0.004,
+      shape: Math.random() > 0.55 ? 'rect' : 'circle'
+    };
+  });
+
+  let last = performance.now();
+  const tick = (now) => {
+    const dt = Math.min(32, now - last);
+    last = now;
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    let alive = 0;
+    for (const p of particles) {
+      p.vy += 0.11 * (dt / 16);
+      p.vx *= 0.992;
+      p.x += p.vx * (dt / 16);
+      p.y += p.vy * (dt / 16);
+      p.rot += p.vr;
+      p.life -= p.decay * (dt / 16);
+      if (p.life > 0 && p.y < window.innerHeight + 30) {
+        alive++;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.shape === 'rect') ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        else { ctx.beginPath(); ctx.arc(0, 0, p.size / 2, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+    if (alive > 0) confettiRaf = requestAnimationFrame(tick);
+    else stopConfetti();
+  };
+  cancelAnimationFrame(confettiRaf);
+  confettiRaf = requestAnimationFrame(tick);
+}
+
+function stopConfetti() {
+  cancelAnimationFrame(confettiRaf);
+  if (!els.confetti) return;
+  const ctx = els.confetti.getContext('2d');
+  ctx.clearRect(0, 0, els.confetti.width, els.confetti.height);
+  els.confetti.classList.add('hidden');
+}

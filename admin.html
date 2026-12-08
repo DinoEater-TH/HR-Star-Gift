@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ผู้ดูแลระบบ — HR DRAGON BALL</title>
+  <meta name="theme-color" content="#05060f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/animation.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin-body">
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="admin-shell">
+    <!-- ================= SIDEBAR ================= -->
+    <aside class="admin-sidebar">
+      <a class="brand admin-brand" href="index.html">
+        <img class="brand-mark" src="assets/images/logo.svg" alt="">
+        <span class="brand-text">
+          <strong>HR DRAGON BALL</strong>
+          <small>ADMIN CONSOLE</small>
+        </span>
+      </a>
+
+      <nav class="admin-nav" aria-label="เมนูผู้ดูแล">
+        <span class="nav-label">ภาพรวม</span>
+        <button type="button" class="admin-nav-item" data-view="dashboard">
+          <span data-icon="grid"></span> แดชบอร์ด
+        </button>
+
+        <span class="nav-label">จัดการกิจกรรม</span>
+        <button type="button" class="admin-nav-item" data-view="rounds">
+          <span data-icon="calendar"></span> รอบกิจกรรม
+        </button>
+        <button type="button" class="admin-nav-item" data-view="prizes">
+          <span data-icon="gift"></span> ของรางวัล
+        </button>
+        <button type="button" class="admin-nav-item" data-view="winners">
+          <span data-icon="trophy"></span> ผู้โชคดี
+        </button>
+        <button type="button" class="admin-nav-item" data-view="players">
+          <span data-icon="users"></span> ผู้เล่น
+        </button>
+
+        <span class="nav-label">ระบบ</span>
+        <button type="button" class="admin-nav-item" data-view="settings">
+          <span data-icon="settings"></span> ตั้งค่า
+        </button>
+        <a class="admin-nav-item" href="board.html" target="_blank" rel="noopener">
+          <span data-icon="tv"></span> เปิดกระดาน LIVE
+          <span class="nav-ext" data-icon="external"></span>
+        </a>
+      </nav>
+
+      <div class="admin-sidebar-foot">
+        <div class="sidebar-user" id="sidebar-user"></div>
+        <button type="button" class="admin-nav-item sidebar-logout" id="btn-admin-logout">
+          <span data-icon="logout"></span> ออกจากระบบ
+        </button>
+        <a class="admin-nav-item" href="index.html">
+          <span data-icon="home"></span> กลับหน้าเว็บไซต์
+        </a>
+      </div>
+    </aside>
+
+    <!-- ================= MAIN ================= -->
+    <div class="admin-main">
+      <header class="admin-topbar">
+        <div class="admin-title-wrap">
+          <h1 id="admin-title">แดชบอร์ด</h1>
+          <p id="admin-subtitle">ภาพรวมกิจกรรมและสถานะล่าสุด</p>
+        </div>
+        <div class="admin-topbar-actions">
+          <span class="demo-badge" data-demo-badge>โหมดสาธิต</span>
+          <button type="button" class="icon-btn" data-sound-toggle aria-label="เปิด/ปิดเสียง"></button>
+          <div id="header-user" class="flex items-center"></div>
+        </div>
+      </header>
+
+      <main class="admin-view" id="admin-view" aria-live="polite">
+        <div class="loading-block">
+          <div class="spinner"></div>
+          <span>กำลังตรวจสอบสิทธิ์ผู้ดูแลระบบ…</span>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast-root"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>

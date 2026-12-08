@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="HR DRAGON BALL">
+  <defs>
+    <radialGradient id="orbBody" cx="34%" cy="26%" r="82%">
+      <stop offset="0" stop-color="#ffefc4"/>
+      <stop offset=".18" stop-color="#ffd078"/>
+      <stop offset=".46" stop-color="#ff9f2a"/>
+      <stop offset=".78" stop-color="#f4740f"/>
+      <stop offset="1" stop-color="#b83f05"/>
+    </radialGradient>
+    <radialGradient id="orbShade" cx="50%" cy="50%" r="50%">
+      <stop offset=".6" stop-color="#7a1e00" stop-opacity="0"/>
+      <stop offset="1" stop-color="#5e1400" stop-opacity=".55"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6d8"/>
+      <stop offset=".5" stop-color="#ffd15c"/>
+      <stop offset="1" stop-color="#e9a01c"/>
+    </linearGradient>
+    <radialGradient id="starFill" cx="40%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#ffb08a"/>
+      <stop offset=".35" stop-color="#ff5a1f"/>
+      <stop offset="1" stop-color="#b71d00"/>
+    </radialGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- วงโคจรพลังงาน -->
+  <g opacity=".55" stroke="url(#gold)" fill="none">
+    <circle cx="128" cy="128" r="116" stroke-width="1.2" stroke-dasharray="2 9"/>
+    <circle cx="128" cy="128" r="104" stroke-width="2" stroke-dasharray="70 420" stroke-linecap="round"/>
+    <circle cx="128" cy="128" r="104" stroke-width="2" stroke-dasharray="120 500" stroke-linecap="round" transform="rotate(150 128 128)"/>
+  </g>
+
+  <!-- รัศมีพลังงาน -->
+  <g stroke="url(#gold)" stroke-width="2" stroke-linecap="round" opacity=".5">
+    <path d="M128 10v14M128 232v14M10 128h14M232 128h14"/>
+    <path d="M44 44l10 10M212 44l-10 10M44 212l10-10M212 212l-10-10" opacity=".7"/>
+  </g>
+
+  <g filter="url(#softGlow)">
+    <circle cx="128" cy="130" r="76" fill="url(#orbBody)"/>
+    <circle cx="128" cy="130" r="76" fill="url(#orbShade)"/>
+    <!-- ดาว 4 ดวง -->
+    <g fill="url(#starFill)" stroke="#8f1a00" stroke-width=".8">
+      <polygon points="128,108 131.4,116.8 140.8,117.5 133.6,123.8 135.8,133 128,128 120.2,133 122.4,123.8 115.2,117.5 124.6,116.8"/>
+      <polygon points="96,84 98.5,90.6 105.6,91.1 100.2,95.8 101.9,102.6 96,99 90.1,102.6 91.8,95.8 86.4,91.1 93.5,90.6" transform="scale(.92) translate(5 6)"/>
+      <polygon points="162,86 164.5,92.6 171.6,93.1 166.2,97.8 167.9,104.6 162,101 156.1,104.6 157.8,97.8 152.4,93.1 159.5,92.6" transform="scale(.85) translate(20 10)"/>
+      <polygon points="128,158 130.5,164.6 137.6,165.1 132.2,169.8 133.9,176.6 128,173 122.1,176.6 123.8,169.8 118.4,165.1 125.5,164.6" transform="scale(.95) translate(7 4)"/>
+    </g>
+    <!-- ประกาย -->
+    <ellipse cx="91" cy="78" rx="26" ry="16" fill="#fff" opacity=".42" transform="rotate(-26 91 78)"/>
+    <ellipse cx="104" cy="96" rx="9" ry="5" fill="#fff" opacity=".7" transform="rotate(-30 104 96)"/>
+    <ellipse cx="128" cy="130" rx="75" ry="75" fill="none" stroke="#ffe6ae" stroke-width="1.6" opacity=".7"/>
+  </g>
+
+  <!-- เส้นแสงโค้ง -->
+  <path d="M28 96c22-44 70-72 124-64" fill="none" stroke="url(#gold)" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+  <path d="M228 162c-16 42-60 70-112 66" fill="none" stroke="url(#gold)" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+</svg>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>เข้าสู่ระบบ — HR DRAGON BALL</title>
+  <meta name="theme-color" content="#05060f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/animation.css">
+</head>
+<body class="auth-body">
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <main class="auth-shell">
+    <section class="auth-brand">
+      <a class="brand" href="index.html">
+        <img class="brand-mark" src="assets/images/logo.svg" alt="">
+        <span class="brand-text">
+          <strong>HR DRAGON BALL</strong>
+          <small>กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</small>
+        </span>
+      </a>
+
+      <div class="auth-hero">
+        <div class="auth-orb" id="login-orb" aria-hidden="true"></div>
+        <span class="eyebrow">WELCOME BACK, PLAYER</span>
+        <h1 class="gradient-text">เปิดลูกบอลดาว<br>ลุ้นรางวัลของคุณ</h1>
+        <p class="muted" style="font-size:14.5px;max-width:440px">
+          เข้าสู่ระบบด้วยบัญชี Google ของมหาวิทยาลัย เพื่อยืนยันตัวตน
+          หนึ่งบัญชีมีสิทธิ์เปิดลูกบอลหนึ่งลูกต่อหนึ่งรอบกิจกรรม
+        </p>
+        <ul class="auth-points">
+          <li><span data-icon="shield"></span> ตรวจสอบสิทธิ์กับระบบส่วนกลาง</li>
+          <li><span data-icon="target"></span> 1 บัญชี 1 สิทธิ์ต่อรอบ</li>
+          <li><span data-icon="wifi"></span> ผลรางวัลประกาศเรียลไทม์</li>
+        </ul>
+      </div>
+
+      <p class="auth-legal">© <span data-current-year></span> กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น<br>
+        กราฟิกและตัวละครทั้งหมดในระบบได้รับการออกแบบขึ้นใหม่ ไม่ได้นำภาพหรือโลโก้ที่มีลิขสิทธิ์มาใช้</p>
+    </section>
+
+    <section class="auth-card-wrap">
+      <div class="card auth-card card-top-glow" id="auth-card">
+        <div class="loading-block" style="min-height:260px">
+          <div class="spinner"></div>
+          <span>กำลังตรวจสอบสถานะการเข้าสู่ระบบ…</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast-root"></div>
+  <script type="module" src="js/login.js"></script>
+</body>
+</html>

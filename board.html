@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>กระดานผู้โชคดี — HR DRAGON BALL</title>
+  <meta name="theme-color" content="#05060f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/animation.css">
+  <link rel="stylesheet" href="css/board.css">
+</head>
+<body class="board-body">
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="board-shell">
+    <header class="board-header">
+      <div class="board-brand">
+        <img src="assets/images/logo.svg" alt="" class="board-logo">
+        <div>
+          <h1>HR DRAGON BALL</h1>
+          <p>กองทรัพยากรบุคคล · มหาวิทยาลัยขอนแก่น</p>
+        </div>
+      </div>
+
+      <div class="board-round" id="board-round">
+        <span class="skeleton" style="height:14px;width:180px;display:block"></span>
+      </div>
+
+      <div class="board-clock">
+        <div class="bc-time" id="board-time">--:--</div>
+        <div class="bc-date" id="board-date">—</div>
+        <button type="button" class="icon-btn board-sound" data-sound-toggle aria-label="เปิด/ปิดเสียง"></button>
+      </div>
+    </header>
+
+    <main class="board-main">
+      <section class="board-stats" id="board-stats" aria-live="polite">
+        <div class="board-stat skeleton" style="height:96px"></div>
+        <div class="board-stat skeleton" style="height:96px"></div>
+        <div class="board-stat skeleton" style="height:96px"></div>
+        <div class="board-stat skeleton" style="height:96px"></div>
+      </section>
+
+      <section class="board-content">
+        <div class="board-latest" id="board-latest">
+          <div class="loading-block" style="min-height:300px">
+            <div class="spinner"></div>
+            <span>กำลังเชื่อมต่อกระดานผู้โชคดี…</span>
+          </div>
+        </div>
+
+        <aside class="board-side">
+          <div class="board-side-head">
+            <h2>ทำเนียบผู้โชคดี</h2>
+            <span class="live-chip"><span></span> LIVE</span>
+          </div>
+          <div class="board-winner-list" id="board-winners">
+            <div class="loading-block" style="min-height:220px"><div class="spinner"></div></div>
+          </div>
+        </aside>
+      </section>
+    </main>
+
+    <footer class="board-footer">
+      <div class="board-ticker">
+        <div class="ticker-track" id="board-ticker">
+          ร่วมสนุกกับ HR DRAGON BALL · 1 บัญชี Google เปิดได้ 1 ลูกต่อรอบ · รางวัลทุกชิ้นถูกจัดสรรด้วยระบบสุ่มที่ปลอดภัย
+        </div>
+      </div>
+      <div class="board-foot-note">กรุณาติดต่อเจ้าหน้าที่เพื่อรับรางวัล · ผลรางวัลถือเป็นที่สิ้นสุด</div>
+    </footer>
+  </div>
+
+  <div class="board-flash" id="board-flash" aria-hidden="true"></div>
+  <div id="toast-root"></div>
+  <script type="module" src="js/board.js"></script>
+</body>
+</html>

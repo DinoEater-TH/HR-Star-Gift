@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>HR DRAGON BALL — ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</title>
+  <meta name="description" content="ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น เข้าสู่ระบบด้วย Google แล้วเลือกเปิดลูกบอลดาวเพื่อลุ้นรับรางวัล">
+  <meta name="theme-color" content="#05060f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/animation.css">
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="HR DRAGON BALL หน้าแรก">
+        <img class="brand-mark" src="assets/images/logo.svg" alt="">
+        <span class="brand-text">
+          <strong>HR DRAGON BALL</strong>
+          <small>กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</small>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="เมนูหลัก">
+        <a href="index.html" class="active">หน้าแรก</a>
+        <a href="#howto">วิธีเล่น</a>
+        <a href="board.html">กระดานผู้โชคดี</a>
+        <a href="admin.html">สำหรับผู้ดูแล</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="demo-badge" data-demo-badge>โหมดสาธิต</span>
+        <button type="button" class="icon-btn" data-sound-toggle aria-label="เปิด/ปิดเสียง"></button>
+        <div id="header-user" class="flex items-center"></div>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= HERO ================= -->
+      <section class="hero">
+        <div class="container hero-inner">
+          <div class="hero-copy anim-fade-up">
+            <span class="eyebrow">
+              <span style="width:6px;height:6px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold)"></span>
+              KKU HUMAN RESOURCES • LUCKY DRAW
+            </span>
+            <h1>
+              <span class="h1-top">กองทรัพยากรบุคคล • มหาวิทยาลัยขอนแก่น</span>
+              <span class="h1-main">HR DRAGON BALL</span>
+            </h1>
+            <p class="hero-th">ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</p>
+            <p class="hero-desc">
+              เข้าสู่ระบบด้วย Google แล้วเลือกเปิด <strong class="gold">ลูกบอลดาว</strong> เพียงหนึ่งลูก
+              เพื่อลุ้นรับของรางวัลสุดพิเศษ รางวัลทุกชิ้นถูกสุ่มและจัดสรรด้วยระบบความปลอดภัยสูง
+              และประกาศผลแบบเรียลไทม์ทุกหน้าจอ
+            </p>
+
+            <div class="hero-cta">
+              <a id="cta-primary" class="btn btn-primary btn-lg" href="login.html">
+                <span data-icon="google" style="display:inline-flex;width:18px;height:18px"></span>
+                <span id="cta-label">เข้าสู่ระบบด้วย Google</span>
+              </a>
+              <a class="btn btn-ghost btn-lg" href="board.html">
+                <span data-icon="tv" style="display:inline-flex;width:18px;height:18px"></span>
+                ดูกระดานผู้โชคดี
+              </a>
+            </div>
+
+            <div class="hero-meta">
+              <span class="hm-item"><span data-icon="target" style="display:inline-flex;width:17px;height:17px;color:var(--gold)"></span> 1 บัญชี เปิดได้ 1 ลูกต่อรอบ</span>
+              <span class="hm-item"><span data-icon="wifi" style="display:inline-flex;width:17px;height:17px;color:var(--gold)"></span> อัปเดตเรียลไทม์</span>
+              <span class="hm-item"><span data-icon="shield" style="display:inline-flex;width:17px;height:17px;color:var(--gold)"></span> ตรวจสอบย้อนหลังได้</span>
+            </div>
+          </div>
+
+          <div class="hero-visual anim-fade-up" style="animation-delay:.12s">
+            <div class="hero-orb-stage">
+              <div class="hero-halo" aria-hidden="true"></div>
+              <div class="hero-ring" aria-hidden="true"></div>
+              <div class="hero-ring r2" aria-hidden="true"></div>
+              <div class="hero-ring r3" aria-hidden="true"></div>
+              <div class="hero-orb" id="hero-orb" aria-hidden="true"></div>
+
+              <span class="spark" style="top:8%;left:12%"></span>
+              <span class="spark" style="top:22%;right:4%;animation-delay:-1.2s"></span>
+              <span class="spark" style="bottom:12%;left:4%;animation-delay:-2.1s"></span>
+              <span class="spark" style="bottom:4%;right:18%;animation-delay:-0.6s"></span>
+              <span class="spark" style="top:46%;left:0;animation-delay:-2.8s"></span>
+
+              <div class="hero-badge b1">
+                <span class="hb-icon" data-icon="ball"></span>
+                <div><strong id="hero-balls">—</strong><span>ลูกบอลคงเหลือ</span></div>
+              </div>
+              <div class="hero-badge b2">
+                <span class="hb-icon" data-icon="gift"></span>
+                <div><strong id="hero-prizes">—</strong><span>รางวัลคงเหลือ</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ROUND SPOTLIGHT ================= -->
+      <section class="home-round container" id="round-section" aria-live="polite">
+        <div class="loading-block card card-pad">
+          <div class="spinner"></div>
+          <span>กำลังโหลดข้อมูลรอบกิจกรรม…</span>
+        </div>
+      </section>
+
+      <!-- ================= PRIZE PREVIEW ================= -->
+      <section class="container" id="prize-preview-section" style="padding-top:8px">
+      </section>
+
+      <!-- ================= HOW TO PLAY ================= -->
+      <section class="features container" id="howto">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">HOW TO PLAY</span>
+            <h2 class="mt-8">ร่วมสนุกได้ใน 3 ขั้นตอน</h2>
+            <p>ใช้โทรศัพท์มือถือเครื่องเดียวก็เล่นได้ ไม่ต้องติดตั้งแอปเพิ่ม</p>
+          </div>
+          <a class="btn btn-outline-gold btn-sm" href="login.html">เริ่มเล่นเลย <span data-icon="arrowRight" style="display:inline-flex;width:15px;height:15px"></span></a>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-icon" data-icon="google"></div>
+            <h3>1. เข้าสู่ระบบด้วย Google</h3>
+            <p>ใช้บัญชี Google ของมหาวิทยาลัย (@kku.ac.th) ระบบจะตรวจสอบสิทธิ์ให้อัตโนมัติ หนึ่งบัญชีใช้ได้หนึ่งสิทธิ์ต่อรอบ</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon" data-icon="ball"></div>
+            <h3>2. เลือกลูกบอลดาว 1 ลูก</h3>
+            <p>ลูกบอลทุกลูกเป็นชุดเดียวกันสำหรับผู้เล่นทุกคน เมื่อมีคนเปิด ลูกนั้นจะหายไปจากทุกหน้าจอทันที</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon" data-icon="trophy"></div>
+            <h3>3. ลุ้นรับรางวัลทันที</h3>
+            <p>ระบบจะเปิดเผยผลรางวัลเฉพาะลูกที่คุณเลือก และประกาศชื่อผู้โชคดีบนกระดานกลางแบบเรียลไทม์</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- ================= FEATURES ================= -->
+      <section class="container" style="padding-bottom:clamp(40px,6vw,72px)">
+        <div class="feature-grid">
+          <article class="feature">
+            <div class="feature-icon" data-icon="shield"></div>
+            <h3>สุ่มด้วยระบบความปลอดภัยสูง</h3>
+            <p>ใช้การสุ่มแบบ Cryptographically Secure Random ฝั่งเซิร์ฟเวอร์ และล็อกผลทันทีเมื่อเริ่มรอบ ป้องกันการแก้ไขจากเบราว์เซอร์</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon" data-icon="wifi"></div>
+            <h3>เรียลไทม์ทุกอุปกรณ์</h3>
+            <p>สถานะลูกบอลและรายชื่อผู้โชคดีอัปเดตพร้อมกันบนมือถือ จอโปรเจกเตอร์ และหน้าจอผู้ดูแลระบบ</p>
+          </article>
+          <article class="feature">
+            <div class="feature-icon" data-icon="chart"></div>
+            <h3>ตรวจสอบย้อนหลังได้</h3>
+            <p>ทุกการเปิดลูกบอลและรางวัลถูกบันทึกพร้อมรอบกิจกรรม แยกข้อมูลแต่ละรอบอย่างชัดเจน และส่งออกเป็น CSV ได้</p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>© <span data-current-year></span> กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น · HR DRAGON BALL</div>
+        <div class="footer-links">
+          <a href="board.html">กระดานผู้โชคดี</a>
+          <a href="admin.html">ผู้ดูแลระบบ</a>
+          <a href="docs/USER_MANUAL_TH.md">คู่มือการใช้งาน</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

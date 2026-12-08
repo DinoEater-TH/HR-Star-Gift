@@ -1,0 +1,320 @@
+/* ============================================================
+   HR DRAGON BALL — animation.css
+   คีย์เฟรมและเอฟเฟกต์ทั้งหมด (ลูกบอลเรืองแสง, เปิดลูกบอล, คอนเฟตตี)
+   ============================================================ */
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.7); }
+}
+
+@keyframes shimmer-text {
+  to { background-position: 200% center; }
+}
+
+@keyframes float-orb {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-16px) rotate(1.5deg); }
+}
+
+@keyframes float-soft {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-9px); }
+}
+
+@keyframes spark-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.5); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-out {
+  to { opacity: 0; transform: translateX(30px); }
+}
+
+@keyframes skeleton {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-fade-up { animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+
+@keyframes glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 180, 60, 0.25); }
+  50% { box-shadow: 0 0 34px 6px rgba(255, 180, 60, 0.18); }
+}
+
+/* ==================== ลูกบอลดาว ==================== */
+.orb-wrap { position: relative; display: inline-grid; place-items: center; }
+.orb-svg { width: 100%; height: auto; display: block; overflow: visible; }
+
+.ball-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px 10px;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1), border-color 0.22s, background 0.22s;
+  -webkit-tap-highlight-color: transparent;
+}
+.ball-tile .ball-orb {
+  width: 100%;
+  max-width: 92px;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1), filter 0.25s;
+  filter: drop-shadow(0 6px 14px rgba(255, 120, 20, 0.24));
+}
+.ball-tile:hover {
+  border-color: rgba(255, 205, 100, 0.22);
+  background: rgba(255, 180, 60, 0.05);
+  transform: translateY(-3px);
+}
+.ball-tile:hover .ball-orb { transform: scale(1.06) rotate(3deg); filter: drop-shadow(0 10px 22px rgba(255, 150, 40, 0.45)); }
+.ball-tile:active { transform: scale(0.96); }
+.ball-tile:disabled { cursor: not-allowed; opacity: 0.35; transform: none; }
+.ball-tile.is-taken { opacity: 0.15; pointer-events: none; transform: scale(0.85); }
+.ball-tile.is-taken .ball-orb { filter: grayscale(1); }
+.ball-tile.is-selected { border-color: rgba(255, 205, 100, 0.5); background: rgba(255, 180, 60, 0.09); }
+
+.ball-tile.is-hot .orb-svg { animation: orb-breathe 3.4s ease-in-out infinite; }
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+/* ลูกบอลลอยอิสระคนละจังหวะ (ไม่แสดงหมายเลข) */
+.ball-grid .ball-tile.is-hot {
+  animation: ball-float var(--float-dur, 6s) ease-in-out var(--float-delay, 0s) infinite;
+  will-change: translate;
+}
+@keyframes ball-float {
+  0%, 100% { translate: 0 0; rotate: 0deg; }
+  28% { translate: 2px -6px; rotate: 1.2deg; }
+  55% { translate: -2px -3px; rotate: -1deg; }
+  80% { translate: 1px -7px; rotate: 0.6deg; }
+}
+
+/* ==================== ฉากเปิดลูกบอล ==================== */
+.reveal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 140, 30, 0.14), rgba(2, 4, 10, 0.92) 55%, rgba(1, 2, 6, 0.98));
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.35s, visibility 0.35s;
+  overflow: hidden;
+}
+.reveal-layer.is-open { opacity: 1; visibility: visible; }
+
+.reveal-stage {
+  position: relative;
+  width: min(520px, 100%);
+  display: grid;
+  place-items: center;
+  min-height: 420px;
+}
+
+/* ระยะชาร์จ: ลูกบอลลอย สั่น และมีวงพลังงาน */
+.charge-orb {
+  width: min(300px, 62vw);
+  filter: drop-shadow(0 24px 50px rgba(255, 120, 20, 0.55));
+  animation: charge-shake 0.5s ease-in-out infinite;
+}
+.charge-orb .orb-svg { animation: orb-pump 1.1s ease-in-out infinite; }
+@keyframes charge-shake {
+  0%, 100% { transform: translate(0, 0) rotate(-1deg); }
+  25% { transform: translate(-4px, 2px) rotate(1.4deg); }
+  50% { transform: translate(3px, -3px) rotate(-1.2deg); }
+  75% { transform: translate(-2px, -1px) rotate(0.8deg); }
+}
+@keyframes orb-pump {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.energy-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 220, 140, 0.55);
+  animation: ring-expand 1.5s ease-out infinite;
+  pointer-events: none;
+}
+.energy-ring:nth-child(2) { animation-delay: 0.45s; }
+.energy-ring:nth-child(3) { animation-delay: 0.9s; }
+@keyframes ring-expand {
+  0% { width: 120px; height: 120px; opacity: 0; }
+  20% { opacity: 0.85; }
+  100% { width: 460px; height: 460px; opacity: 0; }
+}
+
+.charge-rays {
+  position: absolute;
+  inset: -20%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 8%, rgba(255, 190, 80, 0.22) 10%, transparent 12% 24%, rgba(255, 150, 40, 0.18) 26%, transparent 28% 50%, rgba(255, 220, 130, 0.2) 52%, transparent 55%);
+  animation: spin 9s linear infinite;
+  mask-image: radial-gradient(circle, transparent 34%, #000 46%, #000 68%, transparent 76%);
+  -webkit-mask-image: radial-gradient(circle, transparent 34%, #000 46%, #000 68%, transparent 76%);
+  pointer-events: none;
+}
+
+.charge-label {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 0 20px rgba(255, 180, 50, 0.6);
+  white-space: nowrap;
+  animation: label-blink 1.4s ease-in-out infinite;
+}
+@keyframes label-blink { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+.flash-white {
+  position: fixed;
+  inset: 0;
+  z-index: 310;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.flash-white.is-firing { animation: flash-out 0.85s ease-out forwards; }
+@keyframes flash-out {
+  0% { opacity: 0; }
+  12% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+/* ผลลัพธ์ */
+.result-stage { position: relative; z-index: 2; width: 100%; display: grid; justify-items: center; text-align: center; }
+.result-badge {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+.result-title {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 7vw, 52px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  background: linear-gradient(180deg, #fff8dc, #ffd76a 45%, #ff9a2e);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 24px rgba(255, 160, 40, 0.5));
+  animation: title-pop 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes title-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+.result-sub { color: var(--ink-2); font-size: 14.5px; margin-top: 6px; }
+.result-player { color: var(--gold); font-weight: 600; }
+
+.result-prize {
+  position: relative;
+  margin-top: 20px;
+  width: min(340px, 100%);
+  padding: 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 215, 110, 0.4);
+  background:
+    radial-gradient(320px 140px at 50% 0%, rgba(255, 200, 80, 0.22), transparent 70%),
+    linear-gradient(180deg, rgba(30, 42, 78, 0.95), rgba(12, 20, 42, 0.95));
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55), 0 0 60px rgba(255, 160, 40, 0.18);
+  animation: prize-rise 0.7s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes prize-rise {
+  from { opacity: 0; transform: translateY(26px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+.result-prize img {
+  width: 130px;
+  height: 130px;
+  object-fit: contain;
+  margin: 0 auto 10px;
+  border-radius: 16px;
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.4));
+}
+.result-prize .rp-label { font-size: 11px; letter-spacing: 0.24em; color: var(--muted); text-transform: uppercase; }
+.result-prize .rp-name { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+.result-prize .rp-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+.result-empty-orb { width: min(210px, 46vw); margin-bottom: 6px; opacity: 0.9; }
+
+.reveal-actions { display: flex; gap: 12px; justify-content: center; margin-top: 22px; flex-wrap: wrap; z-index: 3; }
+.reveal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 5;
+}
+
+/* คอนเฟตตี */
+#fx-confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 305; }
+
+/* ==================== Live Board effects ==================== */
+@keyframes board-flash {
+  0% { opacity: 0; }
+  18% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+.board-flash { position: fixed; inset: 0; background: radial-gradient(circle, #fff5cf, #ffab34 40%, transparent 72%); opacity: 0; pointer-events: none; z-index: 90; }
+.board-flash.is-firing { animation: board-flash 1.1s ease-out forwards; }
+
+@keyframes winner-in {
+  0% { opacity: 0; transform: translateY(30px) scale(0.9); filter: blur(8px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; }
+}
+.winner-in { animation: winner-in 0.8s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+
+@keyframes ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-100%); }
+}
+
+@keyframes rotate-slow { to { transform: rotate(360deg); } }
+
+/* ป้ายประกาศรางวัลหมด */
+@keyframes exhausted-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 200, 87, 0.15), inset 0 0 60px rgba(255, 170, 40, 0.05); }
+  50% { box-shadow: 0 0 60px 4px rgba(255, 200, 87, 0.25), inset 0 0 80px rgba(255, 170, 40, 0.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-orb, .hero-badge, .ball-tile.is-hot .orb-svg, .ball-grid .ball-tile.is-hot,
+  .charge-orb, .charge-orb .orb-svg,
+  .charge-rays, .energy-ring, .charge-label, .reveal-layer, .board-flash {
+    animation: none !important;
+  }
+}

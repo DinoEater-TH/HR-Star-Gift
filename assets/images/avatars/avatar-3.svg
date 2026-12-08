@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="รูปโปรไฟล์">
+  <defs>
+    <clipPath id="c"><circle cx="80" cy="80" r="80"/></clipPath>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6b62"/><stop offset="1" stop-color="#0b2530"/></linearGradient>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="160" height="160" fill="url(#bg)"/>
+    <path d="M45 160c3-36 17-54 35-54s32 18 35 54Z" fill="#1c3c63"/>
+    <path d="M52 56c1-19 12-30 28-30s27 11 28 30v12c0 18-12 30-28 30S52 86 52 68Z" fill="#e8b183"/>
+    <path d="M52 58c0-21 12-32 28-32s28 11 28 32c-5-9-12-14-20-15-7 8-22 10-36 15Z" fill="#221a18"/>
+    <g fill="none" stroke="#2a1d1a" stroke-width="2.2">
+      <rect x="57" y="58" width="19" height="15" rx="5"/>
+      <rect x="84" y="58" width="19" height="15" rx="5"/>
+      <path d="M76 64h8M52 63l-5-2M108 63l5-2"/>
+    </g>
+    <circle cx="66.5" cy="66" r="2.2" fill="#2a1d1a"/><circle cx="93.5" cy="66" r="2.2" fill="#2a1d1a"/>
+    <path d="M73 84c5 4 10 4 15 0" fill="none" stroke="#b87a58" stroke-width="2" stroke-linecap="round"/>
+  </g>
+</svg>

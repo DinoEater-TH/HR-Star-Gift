@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Local secrets / environment
+.env
+.env.*
+!.env.example
+
+# Appwrite CLI
+.appwrite/
+appwrite.config.json
+
+# Build output
+dist/
+build/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*

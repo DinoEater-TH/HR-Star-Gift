@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>เล่นเกม — HR DRAGON BALL</title>
+  <meta name="theme-color" content="#05060f">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/animation.css">
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <div class="page">
+    <header class="site-header">
+      <a class="brand" href="index.html">
+        <img class="brand-mark" src="assets/images/logo.svg" alt="">
+        <span class="brand-text">
+          <strong>HR DRAGON BALL</strong>
+          <small>กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</small>
+        </span>
+      </a>
+
+      <nav class="site-nav" aria-label="เมนู">
+        <a href="index.html">หน้าแรก</a>
+        <a href="player.html" class="active">เล่นเกม</a>
+        <a href="board.html">กระดานผู้โชคดี</a>
+      </nav>
+
+      <div class="header-actions">
+        <span class="demo-badge" data-demo-badge>โหมดสาธิต</span>
+        <button type="button" class="icon-btn" data-sound-toggle aria-label="เปิด/ปิดเสียง"></button>
+        <div id="header-user" class="flex items-center"></div>
+        <button type="button" class="icon-btn" id="btn-logout" title="ออกจากระบบ" aria-label="ออกจากระบบ">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="container player-main">
+      <!-- สถานะผู้เล่น -->
+      <section id="player-status">
+        <div class="card card-pad">
+          <div class="flex gap-16 items-center wrap">
+            <div class="skeleton" style="width:64px;height:64px;border-radius:50%"></div>
+            <div style="flex:1;min-width:180px">
+              <div class="skeleton" style="height:18px;width:180px"></div>
+              <div class="skeleton mt-8" style="height:12px;width:130px"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="play-layout mt-24">
+        <!-- พื้นที่เลือก/แสดงผลลูกบอล -->
+        <section class="play-panel card card-pad" id="play-panel">
+          <div class="loading-block">
+            <div class="spinner"></div>
+            <span>กำลังเตรียมลูกบอลดาว…</span>
+          </div>
+        </section>
+
+        <!-- แผงด้านข้าง -->
+        <aside class="play-side" id="play-side">
+          <div class="card card-pad side-card">
+            <h3 class="side-title">
+              <span class="pt-icon" data-icon="info"></span>
+              กติกาการเล่น
+            </h3>
+            <ul class="rule-list">
+              <li>1 บัญชี Google เปิดได้ <strong>1 ลูก</strong> ต่อ 1 รอบ</li>
+              <li>เลือกแล้วไม่สามารถเปลี่ยนหรือเปิดซ้ำได้</li>
+              <li>ลูกบอลทุกคนใช้ร่วมกัน หากถูกเปิดแล้วจะหายไปทันที</li>
+              <li>รางวัลถูกจัดสรรล่วงหน้าด้วยระบบสุ่มที่ปลอดภัย</li>
+              <li>เมื่อรางวัลหมด รอบจะสิ้นสุดและผู้ดูแลจะเริ่มรอบใหม่</li>
+            </ul>
+          </div>
+
+          <div class="card card-pad side-card" id="side-prizes">
+            <h3 class="side-title">
+              <span class="pt-icon" data-icon="gift"></span>
+              รางวัลในรอบนี้
+            </h3>
+            <div class="loading-block" style="min-height:100px"><div class="spinner"></div></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- ประวัติของฉัน -->
+      <section class="mt-32" id="history-section"></section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div>© <span data-current-year></span> กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น · HR DRAGON BALL</div>
+        <div class="footer-links">
+          <a href="board.html">กระดานผู้โชคดี</a>
+          <a href="index.html">หน้าแรก</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ฉากเปิดลูกบอล -->
+  <div class="reveal-layer" id="reveal-layer" role="dialog" aria-modal="true" aria-label="ผลการเปิดลูกบอล">
+    <button type="button" class="icon-btn reveal-close hidden" id="reveal-close" aria-label="ปิด">✕</button>
+    <div class="reveal-stage" id="reveal-stage"></div>
+  </div>
+  <div class="flash-white" id="flash-white" aria-hidden="true"></div>
+  <canvas id="fx-confetti" class="hidden" aria-hidden="true"></canvas>
+
+  <div id="toast-root"></div>
+  <script type="module" src="js/player.js"></script>
+</body>
+</html>
