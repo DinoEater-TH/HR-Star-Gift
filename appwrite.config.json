@@ -1,0 +1,197 @@
+{
+  "projectId": "6b18192ed4df28375534",
+  "projectName": "HR Star Gift",
+  "organizationId": "6b18192d2aaf75b7ced8",
+  "endpoint": "https://sgp.cloud.appwrite.io/v1",
+  "tablesDB": [
+    {
+      "$id": "hr_star_gift",
+      "name": "HR Star Gift",
+      "enabled": true
+    }
+  ],
+  "tables": [
+    {
+      "$id": "users",
+      "databaseId": "hr_star_gift",
+      "name": "Users",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "googleId", "type": "varchar", "size": 128, "required": false, "array": false, "default": null },
+        { "key": "name", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "email", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "avatarUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "lastLoginAt", "type": "datetime", "required": false, "array": false, "default": null }
+      ],
+      "indexes": [
+        { "key": "unique_email", "type": "unique", "columns": ["email"], "orders": ["ASC"] },
+        { "key": "google_id", "type": "key", "columns": ["googleId"], "orders": ["ASC"] }
+      ]
+    },
+    {
+      "$id": "admins",
+      "databaseId": "hr_star_gift",
+      "name": "Admins",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "email", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "name", "type": "varchar", "size": 255, "required": false, "array": false, "default": null },
+        { "key": "isPrimary", "type": "boolean", "required": false, "array": false, "default": false }
+      ],
+      "indexes": [
+        { "key": "unique_email", "type": "unique", "columns": ["email"], "orders": ["ASC"] }
+      ]
+    },
+    {
+      "$id": "rounds",
+      "databaseId": "hr_star_gift",
+      "name": "Rounds",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "name", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "description", "type": "varchar", "size": 2000, "required": false, "array": false, "default": null },
+        { "key": "status", "type": "string", "format": "enum", "elements": ["DRAFT", "READY", "ACTIVE", "PRIZES_EXHAUSTED", "COMPLETED"], "required": true, "array": false },
+        { "key": "totalBalls", "type": "integer", "required": true, "array": false, "min": 1, "max": 1000 },
+        { "key": "openedBalls", "type": "integer", "required": true, "array": false, "min": 0 },
+        { "key": "totalPrizes", "type": "integer", "required": true, "array": false, "min": 0 },
+        { "key": "awardedPrizes", "type": "integer", "required": true, "array": false, "min": 0 },
+        { "key": "startsAt", "type": "datetime", "required": false, "array": false, "default": null },
+        { "key": "endsAt", "type": "datetime", "required": false, "array": false, "default": null },
+        { "key": "startedAt", "type": "datetime", "required": false, "array": false, "default": null },
+        { "key": "completedAt", "type": "datetime", "required": false, "array": false, "default": null }
+      ],
+      "indexes": [
+        { "key": "status", "type": "key", "columns": ["status"], "orders": ["ASC"] }
+      ]
+    },
+    {
+      "$id": "prizes",
+      "databaseId": "hr_star_gift",
+      "name": "Prizes",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "roundId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "title", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "description", "type": "varchar", "size": 2000, "required": false, "array": false, "default": null },
+        { "key": "imageUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "quantity", "type": "integer", "required": true, "array": false, "min": 1 },
+        { "key": "awarded", "type": "integer", "required": true, "array": false, "min": 0 },
+        { "key": "sortOrder", "type": "integer", "required": true, "array": false }
+      ],
+      "indexes": [
+        { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] }
+      ]
+    },
+    {
+      "$id": "balls",
+      "databaseId": "hr_star_gift",
+      "name": "Balls",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "roundId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "number", "type": "integer", "required": true, "array": false, "min": 1 },
+        { "key": "prizeId", "type": "varchar", "size": 36, "required": false, "array": false, "default": null },
+        { "key": "status", "type": "string", "format": "enum", "elements": ["available", "opened"], "required": true, "array": false },
+        { "key": "openedBy", "type": "varchar", "size": 36, "required": false, "array": false, "default": null },
+        { "key": "openedAt", "type": "datetime", "required": false, "array": false, "default": null }
+      ],
+      "indexes": [
+        { "key": "unique_round_number", "type": "unique", "columns": ["roundId", "number"], "orders": ["ASC", "ASC"] },
+        { "key": "prize_id", "type": "key", "columns": ["prizeId"], "orders": ["ASC"] },
+        { "key": "round_status", "type": "key", "columns": ["roundId", "status"], "orders": ["ASC", "ASC"] }
+      ]
+    },
+    {
+      "$id": "plays",
+      "databaseId": "hr_star_gift",
+      "name": "Plays",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "roundId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "userId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "userName", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "userEmail", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "avatarUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "ballId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "ballNumber", "type": "integer", "required": true, "array": false, "min": 1 },
+        { "key": "prizeId", "type": "varchar", "size": 36, "required": false, "array": false, "default": null },
+        { "key": "prizeTitle", "type": "varchar", "size": 255, "required": false, "array": false, "default": null },
+        { "key": "prizeImageUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "playedAt", "type": "datetime", "required": true, "array": false }
+      ],
+      "indexes": [
+        { "key": "unique_round_user", "type": "unique", "columns": ["roundId", "userId"], "orders": ["ASC", "ASC"] },
+        { "key": "user_id", "type": "key", "columns": ["userId"], "orders": ["ASC"] },
+        { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] }
+      ]
+    },
+    {
+      "$id": "winners",
+      "databaseId": "hr_star_gift",
+      "name": "Winners",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "roundId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "roundName", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "userId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "userName", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "userEmail", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "avatarUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "prizeId", "type": "varchar", "size": 36, "required": true, "array": false },
+        { "key": "prizeTitle", "type": "varchar", "size": 255, "required": true, "array": false },
+        { "key": "prizeImageUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
+        { "key": "ballNumber", "type": "integer", "required": true, "array": false, "min": 1 },
+        { "key": "wonAt", "type": "datetime", "required": true, "array": false }
+      ],
+      "indexes": [
+        { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] },
+        { "key": "won_at", "type": "key", "columns": ["wonAt"], "orders": ["DESC"] }
+      ]
+    },
+    {
+      "$id": "system_settings",
+      "databaseId": "hr_star_gift",
+      "name": "System Settings",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "accessMode", "type": "string", "format": "enum", "elements": ["all", "kku", "allowlist"], "required": true, "array": false },
+        { "key": "allowlist", "type": "varchar", "size": 255, "required": false, "array": true },
+        { "key": "updatedAt", "type": "datetime", "required": false, "array": false, "default": null }
+      ],
+      "indexes": []
+    },
+    {
+      "$id": "audit_logs",
+      "databaseId": "hr_star_gift",
+      "name": "Audit Logs",
+      "enabled": true,
+      "rowSecurity": true,
+      "$permissions": [],
+      "columns": [
+        { "key": "action", "type": "varchar", "size": 64, "required": true, "array": false },
+        { "key": "actorEmail", "type": "string", "format": "email", "required": false, "array": false, "default": null },
+        { "key": "detail", "type": "varchar", "size": 2000, "required": false, "array": false, "default": null },
+        { "key": "at", "type": "datetime", "required": true, "array": false }
+      ],
+      "indexes": [
+        { "key": "log_at", "type": "key", "columns": ["at"], "orders": ["DESC"] }
+      ]
+    }
+  ]
+}

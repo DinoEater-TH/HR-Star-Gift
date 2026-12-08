@@ -34,8 +34,8 @@ export const CONFIG = {
 
   /** ตั้งค่า Appwrite ใน Phase 2 (Endpoint และ Project ID เปิดเผยได้ ไม่ใช่ secret) */
   APPWRITE: {
-    endpoint: '',
-    projectId: '',
+    endpoint: 'https://sgp.cloud.appwrite.io/v1',
+    projectId: '6b18192ed4df28375534',
     databaseId: 'hr_star_gift',
     collections: {
       users: 'users',
