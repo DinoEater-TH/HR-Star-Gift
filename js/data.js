@@ -1,20 +1,17 @@
 /* ============================================================
    HR Star Gift — data.js
    ชั้นเชื่อมข้อมูล (Data Layer) ที่หน้าจอเรียกใช้
-   Phase 1: ใช้ DemoBackend (ข้อมูลสาธิตในเบราว์เซอร์)
-   Phase 2: จะสลับไปใช้ AppwriteBackend โดยหน้าจอไม่ต้องแก้
+   DEMO_MODE=true ใช้ DemoBackend (จำลองในเบราว์เซอร์)
+   DEMO_MODE=false ใช้ AppwriteBackend (ระบบจริง Phase 2) — หน้าจอไม่ต้องแก้
    ============================================================ */
 
 import { CONFIG } from './config.js';
 import DemoBackend from './demo/demo-backend.js';
+import AppwriteBackend from './appwrite-backend.js';
 
 export const isDemo = CONFIG.DEMO_MODE;
 
-/**
- * AppwriteBackend จะถูกเพิ่มใน Phase 2
- * (เรียก Appwrite Functions สำหรับการสุ่ม/เปิดลูกบอล เพื่อไม่ให้ความลับอยู่ใน Browser)
- */
-const backend = DemoBackend;
+const backend = CONFIG.DEMO_MODE ? DemoBackend : AppwriteBackend;
 
 export const Data = backend;
 export default Data;

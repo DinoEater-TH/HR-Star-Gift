@@ -13,7 +13,7 @@ export const CONFIG = {
   ORG_NAME: 'กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
 
   /** true = ใช้ข้อมูลสาธิตในเบราว์เซอร์ / false = ใช้ Appwrite จริง (Phase 2) */
-  DEMO_MODE: true,
+  DEMO_MODE: false,
 
   /** อีเมลผู้ดูแลระบบหลัก — การตรวจสิทธิ์จริงต้องทำที่ Backend เท่านั้น (Phase 2) */
   PRIMARY_ADMIN: 'pongka@kku.ac.th',

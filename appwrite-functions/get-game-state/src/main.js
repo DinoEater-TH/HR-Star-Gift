@@ -14,11 +14,14 @@ function getHeader(req, name) {
 }
 
 
-function serverTables(req) {
+function serverClient(req) {
   const apiKey = getHeader(req, 'x-appwrite-key') || process.env.APPWRITE_API_KEY || process.env.APPWRITE_FUNCTION_API_KEY || '';
-  const client = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setKey(apiKey);
+  return new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setKey(apiKey);
+}
+
+function serverTables(req) {
   const TablesDB = sdk.TablesDB || sdk.Databases;
-  return new TablesDB(client);
+  return new TablesDB(serverClient(req));
 }
 
 async function listAll(tdb, tableId, queries = [], pageSize = 500) {
@@ -42,7 +45,7 @@ export default async function ({ req, res, log, error }) {
     const body = req.bodyJson || {};
     const requestedRoundId = body.roundId || req.query?.roundId || null;
 
-    /* ผู้ใช้ (ถ้ามี) สำหรับ myPlay/myHistory — ใช้รหัสจากส่วนหัวที่ระบบแนบให้ก่อน */
+    /* ผู้ใช้ (ถ้ามี) สำหรับ myPlay/myHistory/isAdmin — ใช้รหัสจากส่วนหัวที่ระบบแนบให้ก่อน */
     let me = null;
     const headerUserId = getHeader(req, 'x-appwrite-user-id') || '';
     if (headerUserId) {
@@ -55,6 +58,22 @@ export default async function ({ req, res, log, error }) {
           me = await new sdk.Account(userClient).get();
         } catch { me = null; }
       }
+    }
+    let isAdmin = false;
+    if (me) {
+      try {
+        if (!me.email && headerUserId && sdk.Users) {
+          me = await new sdk.Users(serverClient(req)).get(headerUserId);
+        }
+        const myEmail = String(me.email || '').toLowerCase();
+        if (myEmail) {
+          isAdmin = myEmail === 'pongka@kku.ac.th';
+          if (!isAdmin) {
+            const adm = await tdb.listRows(DB, 'admins', [sdk.Query.equal('email', myEmail), sdk.Query.limit(1)]);
+            isAdmin = (adm.rows || []).length > 0;
+          }
+        }
+      } catch { /* ไม่ทราบสิทธิ์ -> ถือว่าไม่ใช่แอดมินฝั่งแสดงผล (เซิร์ฟเวอร์ยังบังคับสิทธิ์อยู่ดี) */ }
     }
 
     /* เลือกรอบ: ที่ระบุ > ACTIVE > รางวัลหมดล่าสุด > ล่าสุด */
@@ -77,7 +96,7 @@ export default async function ({ req, res, log, error }) {
     if (!round) {
       return res.json({
         round: null, balls: [], prizes: [], winners: [],
-        myPlay: null, myHistory: [], stats: null,
+        myPlay: null, myHistory: [], stats: null, isAdmin,
         serverTime: new Date().toISOString()
       });
     }
@@ -97,11 +116,16 @@ export default async function ({ req, res, log, error }) {
     let myHistory = [];
     if (me) {
       const mine = plays.filter((p) => p.userId === me.$id);
+      let roundNameById = {};
+      try {
+        (await listAll(tdb, 'rounds', [], 100)).forEach((r) => { roundNameById[r.$id] = r.name; });
+      } catch { /* ข้ามชื่อรอบ */ }
       myHistory = mine
         .sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt))
         .map((p) => ({
           id: p.$id,
           roundId: p.roundId,
+          roundName: roundNameById[p.roundId] || '—',
           ballNumber: p.ballNumber,
           prizeTitle: p.prizeTitle,
           prizeImageUrl: p.prizeImageUrl,
@@ -156,6 +180,7 @@ export default async function ({ req, res, log, error }) {
       })),
       myPlay,
       myHistory,
+      isAdmin,
       stats: {
         remainingBalls: Math.max(0, round.totalBalls - round.openedBalls),
         remainingPrizes: Math.max(0, totalPrizes - awardedPrizes),

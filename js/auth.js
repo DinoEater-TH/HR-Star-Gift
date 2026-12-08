@@ -28,6 +28,15 @@ export async function loginDemo(account = 'player') {
   return sessionCache;
 }
 
+export async function loginGoogle(successUrl, failureUrl) {
+  if (typeof Data.signInGoogle !== 'function') {
+    const err = new Error('ระบบจริงยังไม่พร้อมใช้งาน');
+    err.code = 'UNSUPPORTED';
+    throw err;
+  }
+  return Data.signInGoogle(successUrl, failureUrl);
+}
+
 export async function loginWithEmailDemo(email) {
   sessionCache = await Data.signInEmailDemo(email);
   return sessionCache;

@@ -5,7 +5,8 @@
 
 import { initShell, friendlyError } from './app.js';
 import { orbSVG, icon, toast, esc, hydrateIcons } from './ui.js';
-import { getSession, loginDemo } from './auth.js';
+import { getSession, loginDemo, loginGoogle } from './auth.js';
+import { isDemo } from './data.js';
 
 initShell();
 
@@ -32,6 +33,9 @@ async function boot() {
     return;
   }
   renderLoginForm();
+  if (new URLSearchParams(location.search).get('error')) {
+    showError('เข้าสู่ระบบด้วย Google ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+  }
 }
 
 function renderLoggedIn(session) {
@@ -76,9 +80,21 @@ function renderLoginForm() {
 
   hydrateIcons(card);
 
-  // ระหว่างรอการยืนยันตัวตนจริง (Phase 2): ปุ่มเดียวเข้าสู่ระบบด้วยบัญชีผู้ดูแลหลัก
-  // บัญชีนี้ร่วมกิจกรรมได้เหมือนผู้เล่นทั่วไป และมีสิทธิ์ตั้งค่ารางวัล/จำนวนลูกบอลเพิ่ม
-  card.querySelector('#btn-google')?.addEventListener('click', () => handleDemoLogin('admin'));
+  // ปุ่มเดียว: โหมดจริงพาไปหน้าเลือกบัญชี Google ของ Appwrite
+  // (ระหว่างรอการยืนยันตัวจริง โหมดจำลองจะเข้าสู่ระบบด้วยบัญชีผู้ดูแลหลักที่เล่นได้เหมือนผู้เล่นทั่วไป)
+  card.querySelector('#btn-google')?.addEventListener('click', async () => {
+    if (isDemo) { handleDemoLogin('admin'); return; }
+    const btn = card.querySelector('#btn-google');
+    setBusy(btn, true, 'กำลังพาไปหน้า Google…');
+    try {
+      const success = new URL('player.html', location.href).href;
+      const failure = new URL('login.html?error=oauth', location.href).href;
+      await loginGoogle(success, failure);
+    } catch (err) {
+      setBusy(btn, false);
+      showError(friendlyError(err));
+    }
+  });
 }
 
 function setBusy(btn, busy, label = 'กำลังเข้าสู่ระบบ…') {

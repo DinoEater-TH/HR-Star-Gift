@@ -1,0 +1,241 @@
+/* ============================================================
+   HR Star Gift — appwrite-backend.js (Phase 2)
+   ตัวเชื่อมข้อมูลจริง: ทุกการตัดสินผลเกิดที่ Appwrite Functions
+   รูปแบบข้อมูลขาออกทำให้ตรงกับ DemoBackend เดิม หน้าเว็บจึงแทบไม่ต้องแก้
+   ============================================================ */
+
+import { Client, Account, Functions } from 'https://cdn.jsdelivr.net/npm/appwrite@latest/+esm';
+import { CONFIG } from './config.js';
+
+const client = new Client()
+  .setEndpoint(CONFIG.APPWRITE.endpoint)
+  .setProject(CONFIG.APPWRITE.projectId);
+
+const account = new Account(client);
+const functions = new Functions(client);
+
+let sessionCache = null;
+
+function codedError(body, status) {
+  const err = new Error(body?.error?.message || 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง');
+  err.code = body?.error?.code || 'APPWRITE_ERROR';
+  err.status = status || 500;
+  return err;
+}
+
+async function exec(functionId, body = {}, path = '/') {
+  const ex = await functions.createExecution(functionId, JSON.stringify(body), false, path, 'POST');
+  let parsed = null;
+  try { parsed = JSON.parse(ex.responseBody || 'null'); } catch { parsed = null; }
+  if ((ex.responseStatusCode && ex.responseStatusCode >= 400) || parsed?.error) {
+    throw codedError(parsed, ex.responseStatusCode);
+  }
+  return parsed;
+}
+
+async function adminAction(payload) {
+  const res = await exec('open-ball', payload, '/admin-actions');
+  return res.data;
+}
+
+function mapSession(user, isAdmin) {
+  return {
+    user: {
+      id: user.$id,
+      name: user.name || String(user.email || '').split('@')[0],
+      email: user.email,
+      avatarUrl: user.prefs?.picture || ''
+    },
+    isAdmin: !!isAdmin
+  };
+}
+
+export const AppwriteBackend = {
+  async getSession() {
+    try {
+      const user = await account.get();
+      let isAdmin = String(user.email || '').toLowerCase() === CONFIG.PRIMARY_ADMIN;
+      if (!isAdmin) {
+        try {
+          const s = await exec('get-game-state', {});
+          isAdmin = !!s.isAdmin;
+        } catch { /* ยังไม่ใช่แอดมิน */ }
+      }
+      sessionCache = mapSession(user, isAdmin);
+      return sessionCache;
+    } catch {
+      sessionCache = null;
+      return null;
+    }
+  },
+
+  async signInGoogle(successUrl, failureUrl) {
+    return account.createOAuth2Session('google', successUrl, failureUrl);
+  },
+
+  async signInDemo() {
+    const err = new Error('โหมดใช้งานจริงไม่รองรับบัญชีสาธิต');
+    err.code = 'UNSUPPORTED';
+    throw err;
+  },
+
+  async signInEmailDemo() {
+    const err = new Error('โหมดใช้งานจริงไม่รองรับบัญชีสาธิต');
+    err.code = 'UNSUPPORTED';
+    throw err;
+  },
+
+  async signOut() {
+    try { await account.deleteSessions(); } catch { /* ไม่มีเซสชันอยู่แล้ว */ }
+    sessionCache = null;
+  },
+
+  async getPublicGameState(roundId = null) {
+    return exec('get-game-state', roundId ? { roundId } : {});
+  },
+
+  async getPlayerState() {
+    const base = await exec('get-game-state', {});
+    const session = await this.getSession().catch(() => null);
+    return { ...base, session };
+  },
+
+  async openBall(ballId) {
+    return exec('open-ball', { ballId });
+  },
+
+  /* ---------- ผู้ดูแล ---------- */
+
+  async listRounds() {
+    return adminAction({ action: 'listRounds' });
+  },
+
+  async getAdminOverview() {
+    const ov = await adminAction({ action: 'getOverview' });
+    const current = ov.activeRound || null;
+    let currentPrizes = [];
+    if (current) {
+      try { currentPrizes = await this.listPrizes(current.id); } catch { /* ข้าม */ }
+    }
+    const auditLogs = await this.getAuditLogs(12).catch(() => []);
+    const settings = await this.getSettings().catch(() => ({ accessMode: 'kku', allowlist: [], admins: [] }));
+    return {
+      totals: {
+        rounds: ov.stats.rounds,
+        players: ov.stats.players,
+        balls: ov.stats.totalBalls,
+        openedBalls: ov.stats.openedBalls,
+        prizes: ov.stats.totalPrizes,
+        awardedPrizes: ov.stats.awardedPrizes,
+        remainingPrizes: ov.stats.remainingPrizes
+      },
+      currentRound: current,
+      currentPrizes,
+      recentWinners: ov.latestWinners || [],
+      recentPlays: [],
+      auditLogs,
+      settings
+    };
+  },
+
+  async createRound(input) {
+    const res = await exec('open-ball', input, '/create-round');
+    sessionCache = null;
+    return res.data;
+  },
+
+  async updateRound(roundId, patch) {
+    return adminAction({ action: 'updateRound', roundId, patch });
+  },
+
+  async deleteRound(roundId) {
+    return adminAction({ action: 'deleteRound', roundId });
+  },
+
+  async completeRound(roundId) {
+    return adminAction({ action: 'completeRound', roundId });
+  },
+
+  async listPrizes(roundId) {
+    return adminAction({ action: 'listPrizes', roundId });
+  },
+
+  async savePrize(payload) {
+    return adminAction({ action: 'savePrize', ...payload });
+  },
+
+  async deletePrize(prizeId) {
+    return adminAction({ action: 'deletePrize', prizeId });
+  },
+
+  async startRound(roundId) {
+    const res = await exec('open-ball', { roundId }, '/start-round');
+    return res.data;
+  },
+
+  async listWinners({ roundId = null, search = '' } = {}) {
+    return adminAction({ action: 'listWinners', roundId, search });
+  },
+
+  async listPlayers() {
+    const rows = await adminAction({ action: 'listPlayers' });
+    return rows.map((p) => ({
+      id: p.id,
+      name: p.name,
+      email: p.email,
+      avatarUrl: p.avatarUrl || '',
+      plays: p.playsCount || 0,
+      wins: p.winsCount || 0,
+      lastLoginAt: p.lastLoginAt || null,
+      createdAt: p.createdAt || null
+    }));
+  },
+
+  async getSettings() {
+    return adminAction({ action: 'getSettings' });
+  },
+
+  async updateSettings(patch) {
+    return adminAction({ action: 'updateSettings', ...patch });
+  },
+
+  async getAuditLogs(limit = 100) {
+    return adminAction({ action: 'listAuditLogs', limit });
+  },
+
+  async resetDemoData() {
+    const err = new Error('ระบบจริงไม่มีปุ่มรีเซ็ตข้อมูลสาธิต');
+    err.code = 'UNSUPPORTED';
+    throw err;
+  },
+
+  /* อัปเดตแบบเรียลไทม์: เฝ้าสถานะเกมแล้วแจ้งเมื่อเปลี่ยน (แทน Realtime ของแพลตฟอร์มในขั้นนี้) */
+  subscribe(callback) {
+    let stopped = false;
+    let lastSig = '';
+    const signature = (s) => [
+      s?.round?.id, s?.round?.status, s?.round?.openedBalls,
+      s?.round?.awardedPrizes, s?.winners?.length, s?.balls?.length
+    ].join('|');
+    const tick = async (initial = false) => {
+      if (stopped || document.hidden) return;
+      try {
+        const s = await exec('get-game-state', {});
+        const sig = signature(s);
+        if (initial) { lastSig = sig; return; }
+        if (lastSig && sig !== lastSig) {
+          callback({ type: 'ball-opened', at: Date.now() });
+        }
+        lastSig = sig;
+      } catch { /* เงียบไว้ รอบถัดไปลองใหม่ */ }
+    };
+    tick(true);
+    const timer = setInterval(() => tick(false), 4000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }
+};
+
+export default AppwriteBackend;

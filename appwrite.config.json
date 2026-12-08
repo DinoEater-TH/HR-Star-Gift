@@ -206,7 +206,7 @@
       "execute": ["any"],
       "enabled": true,
       "timeout": 30,
-      "scopes": ["rows.read", "rows.write"],
+      "scopes": ["rows.read", "rows.write", "users.read"],
       "variables": {}
     },
     {
