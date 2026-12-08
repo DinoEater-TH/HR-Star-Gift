@@ -33,6 +33,13 @@ let visibleBalls = 120;
 let refreshTimer = null;
 let confettiRaf = 0;
 
+/* การเคลื่อนที่ของลูกบอลในสนามเลือกบอล: ตำแหน่ง/ความเร็วต่อลูก เก็บข้ามการเรนเดอร์ */
+const ballMotion = new Map();
+const pausedBalls = new Set();
+let fieldRaf = 0;
+let fieldRun = 0;
+const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
 boot();
 
 async function boot() {
@@ -273,7 +280,7 @@ function renderBallGrid(r) {
     <div class="play-head">
       <div>
         <h2>เลือกลูกบอลดาว 1 ลูก</h2>
-        <p>แตะที่ลูกบอลที่คุณถูกใจ — มีสิทธิ์เพียงครั้งเดียวในรอบนี้</p>
+        <p>ลูกบอลแต่ละลูกจะลอยเคลื่อนที่ไปมาไม่ซ้ำกัน — แตะหรือวางเมาส์ค้างที่ลูกใดเพื่อหยุดลูกนั้นแล้วเลือก</p>
       </div>
       <span class="remaining-chip">${icon('ball')} เหลือ <strong>${formatNumber(balls.length)}</strong> ลูก</span>
     </div>
@@ -283,10 +290,9 @@ function renderBallGrid(r) {
       <span>เมื่อกดเปิดแล้ว จะไม่สามารถเปลี่ยนลูกหรือเปิดซ้ำได้ และลูกบอลจะหายไปจากหน้าจอผู้เล่นทุกคนทันที</span>
     </div>
 
-    <div class="ball-grid" id="ball-grid">
+    <div class="ball-field" id="ball-grid" role="group" aria-label="ลูกบอลสำหรับเลือก">
       ${shown.map((b) => `
-        <button type="button" class="ball-tile is-hot" data-ball-id="${esc(b.id)}" data-number="${esc(String(b.number))}"
-                style="${floatVars(b)}"
+        <button type="button" class="ball-tile" data-ball-id="${esc(b.id)}" data-number="${esc(String(b.number))}"
                 aria-label="เปิดลูกบอลหมายเลข ${esc(String(b.number))}">
           <span class="ball-orb">${orbSVG({ stars: starsForBall(b) })}</span>
         </button>`).join('')}
@@ -306,6 +312,8 @@ function renderBallGrid(r) {
     visibleBalls += 120;
     renderBallGrid(r);
   });
+
+  setupBallField();
 }
 
 function renderSidePrizes(exhausted) {
@@ -505,12 +513,160 @@ function starsForBall(ball) {
   return (ballOrderKey(ball?.id) % 7) + 1;
 }
 
-/** กำหนดจังหวะลอยของลูกบอลแต่ละลูกให้ไม่พร้อมกัน เพื่อให้ดูเหมือนสุ่มจริง */
+/** กำหนดจังหวะลอยของลูกบอลแต่ละลูกให้ไม่พร้อมกัน (ใช้กับกริดตัวอย่างแบบอ่านอย่างเดียว) */
 function floatVars(ball) {
   const k = ballOrderKey(ball?.id);
   const dur = (4.8 + (k % 31) / 10).toFixed(1);
   const delay = (((k >>> 5) % 83) / 10).toFixed(1);
   return `--float-dur:${dur}s;--float-delay:-${delay}s`;
+}
+
+/* ---------------------- สนามลูกบอลลอย (เคลื่อนที่ไปมาไม่ซ้ำกัน) ---------------------- */
+/** สถานะการเคลื่อนที่ต่อลูกบอล สร้างจากคีย์สุ่มคงที่ของ id — ทุกใบมีทิศ/ความเร็ว/เฟสของตัวเอง */
+function motionFor(ballId) {
+  let m = ballMotion.get(ballId);
+  if (m) return m;
+  const k = ballOrderKey(ballId);
+  m = {
+    fx: 0.02 + ((k >>> 5) % 900) / 1000 * 0.93,
+    fy: 0.02 + ((k >>> 17) % 900) / 1000 * 0.93,
+    vx: (0.015 + ((k >>> 3) % 45) / 1000) * (((k >>> 7) % 2 === 0) ? 1 : -1),
+    vy: (0.015 + ((k >>> 11) % 45) / 1000) * (((k >>> 13) % 2 === 0) ? 1 : -1),
+    phase: ((k >>> 19) % 628) / 100,
+    scale: 0.9 + ((k >>> 23) % 18) / 100
+  };
+  ballMotion.set(ballId, m);
+  return m;
+}
+
+/** วางลูกบอลตามตำแหน่งปัจจุบัน (สัดส่วนของพื้นที่ว่างในสนาม) พร้อมเอียงเบา ๆ คนละเฟส */
+function placeBall(el, m, fieldW, fieldH, now) {
+  const tw = el.offsetWidth * m.scale;
+  const th = el.offsetHeight * m.scale;
+  const px = m.fx * Math.max(0, fieldW - tw);
+  const py = m.fy * Math.max(0, fieldH - th);
+  const rot = Math.sin(now * 0.0007 + m.phase) * 3;
+  el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${m.scale})`;
+}
+
+function setupBallField() {
+  const field = document.getElementById('ball-grid');
+  if (!field) return;
+  cancelAnimationFrame(fieldRaf);
+  fieldRaf = 0;
+  const run = ++fieldRun;
+
+  const tiles = [...field.querySelectorAll('.ball-tile')];
+  if (!tiles.length) return;
+
+  // ลบสถานะของลูกที่ไม่อยู่ในรอบนี้แล้ว (เช่น ถูกเปิดไปแล้ว) — ลูกที่เหลือเคลื่อนต่อไม่สะดุด
+  const activeIds = new Set((state?.balls || []).map((b) => b.id));
+  for (const id of [...ballMotion.keys()]) {
+    if (!activeIds.has(id)) ballMotion.delete(id);
+  }
+
+  // กระจายลูกที่เพิ่งปรากฏครั้งแรกไม่ให้ซ้อนทับกันตอนเริ่มสนาม (ลูกเดิมคงตำแหน่งและจังหวะต่อ)
+  const freshIds = new Set(tiles.filter((t) => !ballMotion.has(t.dataset.ballId)).map((t) => t.dataset.ballId));
+  if (freshIds.size) {
+    const fw0 = field.clientWidth || 800;
+    const fh0 = field.clientHeight || 500;
+    const minPx = (tiles[0].offsetWidth || 76) * 0.92;
+    // จัดลูกใหม่ลงช่องตารางแบบสุ่มตำแหน่งในช่อง เพื่อให้กระจายทั่วสนามตั้งแต่เริ่ม
+    const cols = Math.max(1, Math.ceil(Math.sqrt(tiles.length * (fw0 / fh0))));
+    const rows = Math.max(1, Math.ceil(tiles.length / cols));
+    tiles.forEach((t, i) => {
+      if (!freshIds.has(t.dataset.ballId)) return;
+      const m = motionFor(t.dataset.ballId);
+      const k = ballOrderKey(`${t.dataset.ballId}#pos`);
+      const tw = t.offsetWidth || 76;
+      const th = t.offsetHeight || 76;
+      const cellW = fw0 / cols;
+      const cellH = fh0 / rows;
+      const jx = ((k % 200) - 100) / 100;
+      const jy = (((k >>> 8) % 200) - 100) / 100;
+      const px = ((i % cols) + 0.5) * cellW + jx * cellW * 0.22;
+      const py = (Math.floor(i / cols) + 0.5) * cellH + jy * cellH * 0.22;
+      m.fx = Math.min(1, Math.max(0, (px - tw / 2) / Math.max(1, fw0 - tw)));
+      m.fy = Math.min(1, Math.max(0, (py - th / 2) / Math.max(1, fh0 - th)));
+    });
+    const ms = tiles.map((t) => ({ m: motionFor(t.dataset.ballId), fresh: freshIds.has(t.dataset.ballId) }));
+    for (let iter = 0; iter < 60; iter++) {
+      let moved = false;
+      for (let i = 0; i < ms.length; i++) {
+        for (let j = i + 1; j < ms.length; j++) {
+          const A = ms[i];
+          const B = ms[j];
+          if (!A.fresh && !B.fresh) continue;
+          let dx = (B.m.fx - A.m.fx) * fw0;
+          let dy = (B.m.fy - A.m.fy) * fh0;
+          let d = Math.hypot(dx, dy);
+          if (d >= minPx) continue;
+          if (d < 0.01) { dx = 1; dy = 0.3; d = Math.hypot(dx, dy); }
+          const pushPx = minPx - d;
+          const ux = dx / d;
+          const uy = dy / d;
+          const wa = A.fresh ? (B.fresh ? 0.5 : 1) : 0;
+          const wb = B.fresh ? (A.fresh ? 0.5 : 1) : 0;
+          A.m.fx = Math.min(1, Math.max(0, A.m.fx - (ux * pushPx * wa) / fw0));
+          A.m.fy = Math.min(1, Math.max(0, A.m.fy - (uy * pushPx * wa) / fh0));
+          B.m.fx = Math.min(1, Math.max(0, B.m.fx + (ux * pushPx * wb) / fw0));
+          B.m.fy = Math.min(1, Math.max(0, B.m.fy + (uy * pushPx * wb) / fh0));
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+  }
+
+  const setPaused = (id, on) => {
+    if (!id) return;
+    if (on) pausedBalls.add(id); else pausedBalls.delete(id);
+    const el = tiles.find((t) => t.dataset.ballId === id);
+    el?.classList.toggle('is-paused', on);
+  };
+  const tileOf = (e) => e.target.closest?.('.ball-tile');
+
+  // หยุดลูกที่ชี้/โฟกัส/กำลังกดไว้ชั่วคราว เพื่อให้กดเลือกได้แม่นยำ
+  field.addEventListener('pointerover', (e) => { const t = tileOf(e); if (t) setPaused(t.dataset.ballId, true); });
+  field.addEventListener('pointerout', (e) => {
+    const t = tileOf(e);
+    if (t && !(e.relatedTarget instanceof Node && t.contains(e.relatedTarget))) setPaused(t.dataset.ballId, false);
+  });
+  field.addEventListener('pointerdown', (e) => { const t = tileOf(e); if (t) setPaused(t.dataset.ballId, true); });
+  field.addEventListener('focusin', (e) => { const t = tileOf(e); if (t) setPaused(t.dataset.ballId, true); });
+  field.addEventListener('focusout', (e) => { const t = tileOf(e); if (t) setPaused(t.dataset.ballId, false); });
+
+  const placeAll = (now) => {
+    const fw = field.clientWidth;
+    const fh = field.clientHeight;
+    if (!fw || !fh) return;
+    tiles.forEach((t) => { if (t.isConnected) placeBall(t, motionFor(t.dataset.ballId), fw, fh, now); });
+  };
+  placeAll(performance.now());
+
+  if (reducedMotionQuery.matches) return;
+
+  let last = performance.now();
+  const step = (now) => {
+    if (run !== fieldRun || !field.isConnected || document.getElementById('ball-grid') !== field) return;
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    tiles.forEach((t) => {
+      if (!t.isConnected) return;
+      const id = t.dataset.ballId;
+      if (pausedBalls.has(id)) return;
+      const m = motionFor(id);
+      m.fx += m.vx * dt;
+      m.fy += m.vy * dt;
+      if (m.fx < 0) { m.fx = 0; m.vx = Math.abs(m.vx); }
+      else if (m.fx > 1) { m.fx = 1; m.vx = -Math.abs(m.vx); }
+      if (m.fy < 0) { m.fy = 0; m.vy = Math.abs(m.vy); }
+      else if (m.fy > 1) { m.fy = 1; m.vy = -Math.abs(m.vy); }
+    });
+    placeAll(now);
+    fieldRaf = requestAnimationFrame(step);
+  };
+  fieldRaf = requestAnimationFrame(step);
 }
 
 /* ---------------------- คอนเฟตตี ---------------------- */

@@ -198,6 +198,34 @@
 .ball-grid .ball-tile { padding: 7px 4px 6px; border-radius: 14px; }
 .ball-grid .ball-orb { max-width: 76px; }
 
+/* สนามลูกบอลลอย: ลูกบอลทุกใบเคลื่อนที่ไปมาอิสระในพื้นที่นี้ */
+.ball-field {
+  position: relative;
+  height: clamp(480px, 60vh, 640px);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 205, 100, 0.10);
+  background:
+    radial-gradient(600px 300px at 50% 0%, rgba(255, 160, 60, 0.08), transparent 60%),
+    radial-gradient(500px 260px at 85% 100%, rgba(90, 140, 255, 0.06), transparent 60%),
+    rgba(5, 9, 20, 0.35);
+  overflow: hidden;
+}
+.ball-field .ball-tile {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 76px;
+  margin: 0;
+  padding: 6px 2px;
+  transition: none;
+  will-change: transform;
+  touch-action: manipulation;
+}
+.ball-field .ball-tile:hover,
+.ball-field .ball-tile:focus-visible,
+.ball-field .ball-tile.is-paused { z-index: 6; }
+.ball-field .ball-orb { max-width: none; }
+
 .ball-grid-footer {
   display: flex;
   justify-content: space-between;
@@ -359,6 +387,8 @@
   .play-side { grid-template-columns: 1fr; }
   .ball-grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 0 2px; }
   .ball-grid .ball-orb { max-width: 62px; }
+  .ball-field { height: clamp(420px, 58vh, 560px); }
+  .ball-field .ball-tile { width: 62px; }
   .my-result-card .mrc-actions { margin-left: 0; width: 100%; }
   .my-result-card .mrc-actions .btn { flex: 1; }
   .history-row { flex-wrap: wrap; gap: 8px 12px; }
@@ -371,4 +401,6 @@
   .ps-item .ps-label svg { display: none; }
   .ball-grid { grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); }
   .ball-grid .ball-orb { max-width: 56px; }
+  .ball-field { height: clamp(400px, 58vh, 520px); }
+  .ball-field .ball-tile { width: 56px; }
 }
