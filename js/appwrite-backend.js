@@ -4,7 +4,7 @@
    รูปแบบข้อมูลขาออกทำให้ตรงกับ DemoBackend เดิม หน้าเว็บจึงแทบไม่ต้องแก้
    ============================================================ */
 
-import { Client, Account, Functions } from 'https://cdn.jsdelivr.net/npm/appwrite@latest/+esm';
+import { Client, Account, Functions } from 'https://cdn.jsdelivr.net/npm/appwrite@30.0.0/+esm';
 import { CONFIG } from './config.js';
 
 const client = new Client()
@@ -154,6 +154,18 @@ export const AppwriteBackend = {
 
   async completeRound(roundId) {
     return adminAction({ action: 'completeRound', roundId });
+  },
+
+  async pauseRound(roundId) {
+    return adminAction({ action: 'pauseRound', roundId });
+  },
+
+  async resumeRound(roundId) {
+    return adminAction({ action: 'resumeRound', roundId });
+  },
+
+  async cancelRound(roundId) {
+    return adminAction({ action: 'cancelRound', roundId });
   },
 
   async listPrizes(roundId) {

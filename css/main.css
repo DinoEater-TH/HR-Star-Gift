@@ -408,6 +408,8 @@ p { margin: 0; }
 .pill--ready { color: var(--info); background: var(--info-bg); border-color: rgba(111, 183, 255, 0.3); }
 .pill--active { color: var(--ok); background: var(--ok-bg); border-color: rgba(66, 226, 163, 0.3); }
 .pill--active::before { animation: pulse-dot 1.6s infinite; }
+.pill--paused { color: #ffcf8a; background: rgba(255, 190, 90, 0.1); border-color: rgba(255, 190, 90, 0.28); }
+.pill--paused::before { animation: pulse-dot 2.6s infinite; }
 .pill--exhausted { color: var(--warn); background: var(--warn-bg); border-color: rgba(255, 200, 87, 0.3); }
 .pill--completed { color: #c9a7ff; background: rgba(160, 110, 255, 0.12); border-color: rgba(160, 110, 255, 0.3); }
 

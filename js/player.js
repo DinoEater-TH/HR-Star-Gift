@@ -120,6 +120,10 @@ function renderAll() {
     renderExhausted(r);
     return;
   }
+  if (r.status === 'PAUSED' && !used) {
+    renderPaused(r);
+    return;
+  }
   if (used) {
     renderAlreadyPlayed(r);
     return;
@@ -193,6 +197,23 @@ function renderNotStarted(r) {
     <div class="empty-play">
       <div class="ep-icon">${icon('lock')}</div>
       <p class="muted">ยังไม่สามารถเลือกเปิดลูกบอลได้ในขณะนี้</p>
+    </div>`;
+}
+
+function renderPaused(r) {
+  els.panel.innerHTML = `
+    <div class="notice-banner notice-banner--paused">
+      <div class="nb-icon">${icon('pause')}</div>
+      <div>
+        <h3>กิจกรรมหยุดชั่วคราว</h3>
+        <p>รอบ "${esc(r.name)}" ถูกหยุดชั่วคราวเพื่อแก้ไขข้อมูล ผู้ดูแลระบบจะเปิดให้เล่นต่อโดยเร็วที่สุด<br>
+        ลูกบอลและรางวัลของคุณยังอยู่ครบ กรุณากลับมาใหม่อีกครั้ง</p>
+      </div>
+    </div>
+    <div class="empty-play">
+      <div class="ep-icon">${icon('clock')}</div>
+      <p class="muted">ยังไม่สามารถเลือกเปิดลูกบอลได้ในขณะนี้</p>
+      <a class="btn btn-ghost btn-sm mt-16" href="index.html">${icon('arrowRight')} กลับหน้าแรก</a>
     </div>`;
 }
 

@@ -277,6 +277,8 @@
 .notice-banner h3 { font-size: 16.5px; margin-bottom: 3px; }
 .notice-banner p { font-size: 13px; color: var(--muted); line-height: 1.6; }
 .notice-banner--danger { border-color: rgba(255, 107, 107, 0.3); }
+.notice-banner--paused { border-color: rgba(255, 190, 90, 0.32); }
+.notice-banner--paused .nb-icon { background: rgba(255, 190, 90, 0.1); border-color: rgba(255, 190, 90, 0.32); color: #ffcf8a; }
 .notice-banner--danger .nb-icon { background: rgba(255, 107, 107, 0.1); border-color: rgba(255, 107, 107, 0.3); color: var(--danger); }
 .notice-banner--exhausted { animation: exhausted-glow 4s ease-in-out infinite; }
 

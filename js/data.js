@@ -6,12 +6,13 @@
    ============================================================ */
 
 import { CONFIG } from './config.js';
-import DemoBackend from './demo/demo-backend.js';
-import AppwriteBackend from './appwrite-backend.js';
 
 export const isDemo = CONFIG.DEMO_MODE;
 
-const backend = CONFIG.DEMO_MODE ? DemoBackend : AppwriteBackend;
+/* โหลดเฉพาะ backend ที่ใช้จริง — โหมดจริงไม่ต้องดาวน์โหลดโค้ดสาธิต และโหมดสาธิตไม่ต้องโหลด SDK */
+const backend = isDemo
+  ? (await import('./demo/demo-backend.js')).default
+  : (await import('./appwrite-backend.js')).default;
 
 export const Data = backend;
 export default Data;

@@ -125,7 +125,9 @@ export default async function ({ req, res, log, error }) {
     if (action === 'updateRound') {
       const patch = body.patch || body;
       const round = await getRoundOr404(tdb, body.roundId || patch.roundId);
-      if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'แก้ไขได้เฉพาะรอบที่เป็นฉบับร่าง (DRAFT) เท่านั้น');
+      if (!['DRAFT', 'PAUSED'].includes(round.status)) {
+        throw httpError(409, 'ROUND_LOCKED', 'แก้ไขได้เฉพาะรอบฉบับร่างหรือรอบที่หยุดชั่วคราวเท่านั้น');
+      }
       const data = {};
       if (patch.name !== undefined) {
         const name = String(patch.name).trim();
@@ -136,6 +138,9 @@ export default async function ({ req, res, log, error }) {
       if (patch.ballCount !== undefined) {
         const balls = Number(patch.ballCount);
         if (!Number.isInteger(balls) || balls < 1 || balls > 1000) throw httpError(400, 'VALIDATION', 'จำนวนลูกบอลต้องอยู่ระหว่าง 1 - 1,000 ลูก');
+        if (round.status === 'PAUSED' && balls !== Number(round.totalBalls)) {
+          throw httpError(400, 'VALIDATION', 'เปลี่ยนจำนวนลูกบอลไม่ได้หลังเริ่มเกมแล้ว');
+        }
         const prizes = await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)]);
         const totalPrizes = prizes.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
         if (balls < totalPrizes) throw httpError(400, 'VALIDATION', `จำนวนลูกบอล (${balls}) ต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด (${totalPrizes})`);
@@ -164,6 +169,36 @@ export default async function ({ req, res, log, error }) {
       const round = await getRoundOr404(tdb, body.roundId);
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
       await audit(tdb, email, 'ROUND_COMPLETED', `ปิดรอบ "${updated.name}"`);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
+    /* หยุดรอบชั่วคราว: ผู้เล่นเปิดลูกไม่ได้ แต่ข้อมูลรอบ/รางวัล/ลูกบอลยังอยู่ครบ */
+    if (action === 'pauseRound') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status !== 'ACTIVE') throw httpError(409, 'ROUND_LOCKED', 'หยุดได้เฉพาะรอบที่กำลังเปิดอยู่เท่านั้น');
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'PAUSED' });
+      await audit(tdb, email, 'ROUND_PAUSED', `หยุดรอบ "${updated.name}" ชั่วคราว`);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
+    /* กลับมาเล่นต่อจากรอบที่หยุดไว้ โดยใช้ลูกบอล/รางวัลชุดเดิม */
+    if (action === 'resumeRound') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status !== 'PAUSED') throw httpError(409, 'ROUND_LOCKED', 'กลับมาเล่นต่อได้เฉพาะรอบที่หยุดชั่วคราวเท่านั้น');
+      const activeRes = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('status', 'ACTIVE'), sdk.Query.limit(5)]);
+      const other = (activeRes.rows || []).find((r) => r.$id !== round.$id);
+      if (other) throw httpError(409, 'ROUND_LOCKED', `ยังมีรอบ "${other.name}" เปิดอยู่ กรุณาหยุดหรือปิดรอบนั้นก่อน`);
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'ACTIVE' });
+      await audit(tdb, email, 'ROUND_RESUMED', `กลับมาเล่นต่อรอบ "${updated.name}"`);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
+    /* ยกเลิกกิจกรรม: ปิดรอบทันทีโดยเก็บประวัติ/ผู้โชคดีเดิมไว้ */
+    if (action === 'cancelRound') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status === 'COMPLETED') throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ปิดหรือถูกยกเลิกไปแล้ว');
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
+      await audit(tdb, email, 'ROUND_CANCELLED', `ยกเลิกกิจกรรมรอบ "${updated.name}"`);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -311,7 +346,7 @@ export default async function ({ req, res, log, error }) {
             remainingPrizes: Math.max(0, totals.totalPrizes - totals.awardedPrizes),
             winners: winners.length
           },
-          activeRound: mapRound(rounds.find((r) => r.status === 'ACTIVE') || null),
+          activeRound: mapRound(rounds.find((r) => r.status === 'ACTIVE') || rounds.find((r) => r.status === 'PAUSED') || null),
           rounds: rounds.map(mapRound),
           latestWinners: winners.slice(0, 10).map(mapWinner)
         }

@@ -1,15 +1,15 @@
 /**
- * HR Star Gift - Phase 1 validation script
+ * HR Star Gift - Phase 2 validation script
  * ------------------------------------------------------------
  * ตรวจสอบความถูกต้องของโค้ดก่อนรันจริง โดยไม่ต้องติดตั้ง dependency ใด ๆ
  *
  * สิ่งที่ตรวจ:
- *  1. Syntax ของไฟล์ JavaScript ทุกไฟล์ (node --check)
+ *  1. Syntax ของไฟล์ JavaScript ทุกไฟล์ รวมถึง Appwrite Functions (node --check)
  *  2. ไฟล์ที่ HTML อ้างอิง (css / js / รูป / manifest) มีอยู่จริง
  *  3. ลำดับ import ภายใน ES module ชี้ไปยังไฟล์ที่มีอยู่
  *  4. ไม่มีคีย์ลับหลุดเข้ามาในโฟลเดอร์ frontend
  *
- * ใช้งาน: npm run check
+ * ใช้งาน: node scripts/check.mjs
  */
 
 import { readdir, readFile, stat } from 'node:fs/promises';
@@ -45,7 +45,6 @@ async function walk(dir, out = []) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name)) continue;
-      if (entry.name === 'appwrite-functions') continue; // คนละ runtime (Deno)
       await walk(full, out);
     } else {
       out.push(full);
@@ -199,7 +198,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`${color.cyan}HR Star Gift — ตรวจสอบโค้ด (Phase 1)${color.reset}`);
+  console.log(`${color.cyan}HR Star Gift — ตรวจสอบโค้ด (Phase 2)${color.reset}`);
   console.log(`${color.dim}โฟลเดอร์: ${ROOT}${color.reset}\n`);
 
   const files = await walk(ROOT);
@@ -235,7 +234,7 @@ async function main() {
     return;
   }
 
-  console.log(`\n${color.green}✓ ผ่านการตรวจสอบทั้งหมด — พร้อมรัน npm run dev${color.reset}`);
+  console.log(`\n${color.green}✓ ผ่านการตรวจสอบทั้งหมด — พร้อมรัน node scripts/serve.mjs${color.reset}`);
 }
 
 main().catch((error) => {

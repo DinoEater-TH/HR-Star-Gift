@@ -4,7 +4,7 @@
    หมายเหตุ: ไม่แคชข้อมูลจาก Appwrite (คนละโดเมน) และไม่แคชคำขอ POST
    ============================================================ */
 
-const CACHE_VERSION = 'hrsg-cache-v1.0.7';
+const CACHE_VERSION = 'hrsg-cache-v1.0.8';
 const PRECACHE = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const PRECACHE = [
   './js/ui.js',
   './js/auth.js',
   './js/data.js',
+  './js/appwrite-backend.js',
   './js/audio.js',
   './js/starfield.js',
   './js/home.js',

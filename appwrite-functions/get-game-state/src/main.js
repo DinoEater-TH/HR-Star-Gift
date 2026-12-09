@@ -86,6 +86,7 @@ export default async function ({ req, res, log, error }) {
       all.sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt));
       round =
         all.find((r) => r.status === 'ACTIVE') ||
+        all.find((r) => r.status === 'PAUSED') ||
         all.find((r) => r.status === 'PRIZES_EXHAUSTED') ||
         all.find((r) => r.status === 'READY') ||
         all.find((r) => r.status === 'DRAFT') ||

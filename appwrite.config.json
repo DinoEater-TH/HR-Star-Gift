@@ -56,7 +56,7 @@
       "columns": [
         { "key": "name", "type": "varchar", "size": 255, "required": true, "array": false },
         { "key": "description", "type": "varchar", "size": 2000, "required": false, "array": false, "default": null },
-        { "key": "status", "type": "string", "format": "enum", "elements": ["DRAFT", "READY", "ACTIVE", "PRIZES_EXHAUSTED", "COMPLETED"], "required": true, "array": false },
+        { "key": "status", "type": "string", "format": "enum", "elements": ["DRAFT", "READY", "ACTIVE", "PAUSED", "PRIZES_EXHAUSTED", "COMPLETED"], "required": true, "array": false },
         { "key": "totalBalls", "type": "integer", "required": true, "array": false, "min": 1, "max": 1000 },
         { "key": "openedBalls", "type": "integer", "required": true, "array": false, "min": 0 },
         { "key": "totalPrizes", "type": "integer", "required": true, "array": false, "min": 0 },

@@ -80,6 +80,7 @@ function renderHomeState(state, session) {
 
   const r = state.round;
   const isActive = r.status === 'ACTIVE';
+  const isPaused = r.status === 'PAUSED';
   const exhausted = r.status === 'PRIZES_EXHAUSTED';
   const ready = r.status === 'DRAFT' || r.status === 'READY';
   const ballPct = r.totalBalls ? Math.round((r.openedBalls / r.totalBalls) * 100) : 0;
@@ -92,9 +93,11 @@ function renderHomeState(state, session) {
 
   const statusNote = isActive
     ? 'กำลังเปิดให้ร่วมสนุก — เลือกลูกบอลดาวของคุณได้เลย'
-    : exhausted
-      ? 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว ขอบคุณทุกท่านที่ร่วมสนุก'
-      : `รอบนี้ยังไม่เปิดให้เล่น (${r.status === 'DRAFT' ? 'ฉบับร่าง' : 'พร้อมเริ่ม'})`;
+    : isPaused
+      ? 'กิจกรรมหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วกลับมาใหม่'
+      : exhausted
+        ? 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว ขอบคุณทุกท่านที่ร่วมสนุก'
+        : `รอบนี้ยังไม่เปิดให้เล่น (${r.status === 'DRAFT' ? 'ฉบับร่าง' : 'พร้อมเริ่ม'})`;
 
   section.innerHTML = `
     <div class="round-spotlight">
@@ -148,12 +151,17 @@ function renderHomeState(state, session) {
                <span data-icon="ball" style="display:inline-flex;width:18px;height:18px"></span>
                ${session ? 'เลือกเปิดลูกบอล' : 'เข้าสู่ระบบเพื่อเล่น'}
              </a>`
-          : exhausted
-            ? `<div class="form-note" style="border-color:rgba(255,200,87,.3);background:rgba(255,200,87,.08);color:#ffe1a1">
-                 <span data-icon="trophy" style="display:inline-flex;width:16px;height:16px"></span>
-                 รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว
+          : isPaused
+            ? `<div class="form-note" style="border-color:rgba(255,190,90,.3);background:rgba(255,190,90,.08);color:#ffd9a3">
+                 <span data-icon="pause" style="display:inline-flex;width:16px;height:16px"></span>
+                 กิจกรรมหยุดชั่วคราว — กรุณารอการประกาศจากผู้ดูแลระบบ
                </div>`
-            : `<button class="btn btn-ghost btn-block" disabled>ยังไม่เปิดให้เล่น</button>`}
+            : exhausted
+              ? `<div class="form-note" style="border-color:rgba(255,200,87,.3);background:rgba(255,200,87,.08);color:#ffe1a1">
+                   <span data-icon="trophy" style="display:inline-flex;width:16px;height:16px"></span>
+                   รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว
+                 </div>`
+              : `<button class="btn btn-ghost btn-block" disabled>ยังไม่เปิดให้เล่น</button>`}
         <a class="btn btn-ghost btn-sm btn-block" href="board.html">เปิดกระดานผู้โชคดี</a>
       </div>
     </div>`;
@@ -225,7 +233,7 @@ function hydrateNewIcons(root) {
 function subscribeLive() {
   let t = null;
   Data.subscribe((event) => {
-    if (!['ball-opened', 'round-started', 'round-created', 'round-completed', 'storage-sync'].includes(event?.type)) return;
+    if (!['ball-opened', 'round-started', 'round-created', 'round-updated', 'round-completed', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
     clearTimeout(t);
     t = setTimeout(async () => {
       try {

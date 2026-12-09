@@ -87,7 +87,7 @@ function renderLoginForm() {
     const btn = card.querySelector('#btn-google');
     setBusy(btn, true, 'กำลังพาไปหน้า Google…');
     try {
-      const success = new URL('player.html', location.href).href;
+      const success = new URL(nextTarget() || 'player.html', location.href).href;
       const failure = new URL('login.html?error=oauth', location.href).href;
       await loginGoogle(success, failure);
     } catch (err) {

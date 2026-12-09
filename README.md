@@ -5,79 +5,185 @@ KU Human Resources Lucky Draw
 
 ---
 
-## สถานะปัจจุบัน: PHASE 1 — เผยแพร่บน GitHub Pages แล้ว (ยังไม่เชื่อม Appwrite)
+## สถานะปัจจุบัน: PHASE 2 — เชื่อมต่อ Appwrite Cloud จริงแล้ว
 
-Phase 1 สร้างหน้าจอและโครงสร้างทั้งหมดเสร็จแล้ว และเผยแพร่ที่
-https://dinoeater-th.github.io/hr-star-gift/ โดยยัง **ไม่เชื่อมต่อ Appwrite**
+ระบบทำงานกับ Appwrite Cloud จริง (Google OAuth + ฐานข้อมูลกลาง + Server-side Functions)
+ผลการสุ่มและตำแหน่งรางวัลถูกตัดสินที่เซิร์ฟเวอร์เท่านั้น — เบราว์เซอร์ไม่เคยได้รับตำแหน่งรางวัลของลูกที่ยังไม่เปิด
 
-> ⚠️ ระบบเบื้องหลังยังจัดเก็บข้อมูลและสุ่มผลในเบราว์เซอร์ของผู้เปิดเว็บแต่ละคน
-> **ห้ามใช้จับรางวัลจริง** จนกว่าจะเชื่อม Appwrite ใน Phase 2 (การสุ่มจริงต้องเกิดที่ Appwrite Functions)
+- เว็บไซต์: https://dinoeater-th.github.io/hr-star-gift/
+  (หากเปิดแล้วขึ้น 404 ให้ตรวจ Settings → Pages ของ repository ว่าชี้ไปที่ branch `main` และโฟลเดอร์ `/` แล้ว)
+- Appwrite endpoint: `https://sgp.cloud.appwrite.io/v1`
+- Project ID: `6b18192ed4df28375534`
+- Database: `hr_star_gift` (9 ตาราง)
+
+> ⚠️ **ก่อนใช้งานจริงต้อง push schema และ functions ล่าสุดขึ้น cloud ก่อน** เพราะชุดนี้เพิ่มสถานะ `PAUSED`
+> ในตาราง `rounds` และเพิ่มคำสั่งหยุด/เล่นต่อ/ยกเลิกรอบใน functions — ดูหัวข้อ “การติดตั้งและ deploy”
 
 ---
 
-## สิ่งที่ทำเสร็จใน Phase 1
+## ภาพรวมสถาปัตยกรรม
+
+```
+เบราว์เซอร์ (HTML + CSS + JS ไม่มี build step)
+   │  Appwrite Web SDK (ไม่มี API key ฝั่ง client)
+   ├── Appwrite Auth        Google OAuth
+   ├── Appwrite Functions   ตัดสินผล/ตรวจสิทธิ์ทั้งหมด
+   └── Appwrite TablesDB    ข้อมูลกลาง 9 ตาราง
+             ▲
+             │ ใช้ API key เฉพาะใน Environment Variables ของ Function
+        open-ball / get-game-state
+```
+
+### ฟังก์ชันฝั่งเซิร์ฟเวอร์ (แพ็กเกจฟรีจำกัด 2 ฟังก์ชัน จึงรวมงานไว้ใน router)
+
+| Function | สิทธิ์เรียก | เส้นทาง | หน้าที่ |
+|---|---|---|---|
+| `open-ball` | ผู้ใช้ที่ล็อกอิน | `/` | เปิดลูกบอล 1 ครั้ง/บัญชี/รอบ (Atomic ด้วย unique index) |
+| | | `/create-round` | สร้างรอบกิจกรรม (เฉพาะแอดมิน) |
+| | | `/start-round` | ตรวจเงื่อนไข + สุ่มตำแหน่งรางวัลด้วย `crypto.randomInt` + ล็อกรอบ |
+| | | `/admin-actions` | คำสั่งจัดการทั้งหมดผ่าน `body.action` (เฉพาะแอดมิน) |
+| `get-game-state` | ทุกคน (อ่านอย่างเดียว) | `/` | คืนสถานะเกมที่ปลอดภัย ไม่ส่ง `prizeId` ของลูกที่ยังไม่เปิด |
+
+---
+
+## สิ่งที่ทำเสร็จใน Phase 2
 
 | หน้า | ไฟล์ | รายละเอียด |
 |---|---|---|
 | หน้าแรก | `index.html` | โลโก้ แนะนำระบบ ปุ่ม Login ข้อมูลรอบที่เปิดอยู่ ของรางวัล และวิธีเล่น |
-| เข้าสู่ระบบ | `login.html` | หน้าต่าง Login (เดโม), บัญชีทดลองผู้เล่น/แอดมิน, ทดสอบสิทธิ์ถูกปฏิเสธ |
-| ผู้เล่น | `player.html` | สถิติส่วนตัว กริดลูกบอล 60 ลูก อนิเมชันเปิดลูก ผลรางวัล ประวัติส่วนตัว |
+| เข้าสู่ระบบ | `login.html` | Google OAuth จริงผ่าน Appwrite และรองรับ `?next=` หลังล็อกอิน |
+| ผู้เล่น | `player.html` | สถิติส่วนตัว กริดลูกบอล อนิเมชันเปิดลูก ผลรางวัล ประวัติส่วนตัว และแบนเนอร์ตอนกิจกรรมหยุด |
 | ผู้ดูแล | `admin.html` | แดชบอร์ด รอบกิจกรรม ของรางวัล ผู้โชคดี ผู้เล่น ตั้งค่า และ Audit Log |
-| กระดาน LIVE | `board.html` | จอใหญ่สำหรับโปรเจกเตอร์ อัปเดตเรียลไทม์ผ่าน BroadcastChannel |
-| PWA | `manifest.webmanifest`, `sw.js` | ติดตั้งบนมือถือและแคชไฟล์พื้นฐาน |
+| กระดาน LIVE | `board.html` | จอใหญ่สำหรับโปรเจกเตอร์ อัปเดตอัตโนมัติทุก ~4 วินาที |
+| PWA | `manifest.webmanifest`, `sw.js` | ติดตั้งบนมือถือและแคชไฟล์พื้นฐาน (bump `CACHE_VERSION` เมื่อ deploy) |
 
-### ฟังก์ชันที่ใช้งานได้ในเวอร์ชันเผยแพร่ปัจจุบัน
+### ฟังก์ชันที่ใช้งานได้
 
-- สร้างรอบกิจกรรมใหม่ (เมื่อรางวัลรอบปัจจุบันหมดแล้ว) กำหนดจำนวนลูกบอล และเพิ่ม/แก้ไข/ลบของรางวัล (เฉพาะรอบ DRAFT)
-- ตรวจสอบเงื่อนไข “จำนวนลูกบอล ≥ จำนวนรางวัล” ทั้งตอนแก้ไขรอบและก่อนเริ่มเกม
-- เริ่มเกม → สุ่มตำแหน่งรางวัล (Fisher–Yates + `crypto.getRandomValues`) และล็อกข้อมูล
-- เปิดลูกบอล 1 ครั้ง/บัญชี/รอบ พร้อมป้องกันการเปิดลูกซ้ำ
-- ลูกบอลที่ถูกเปิดจะหายไปจากผู้เล่นทุกคนและกระดานผู้โชคดีแบบเรียลไทม์ (ทดสอบได้หลายแท็บ)
+**ผู้เล่น**
+- เข้าสู่ระบบด้วย Google บัญชีเดียวใช้ได้ทั้งเล่นและจัดการ (ถ้าเป็นแอดมิน)
+- เปิดลูกบอลได้ **1 ลูกต่อ 1 รอบ** ต่อบัญชี ป้องกันซ้ำด้วย unique index ที่ฐานข้อมูล
+- ลูกที่ถูกเปิดแล้วหายจากทุกหน้าจอ และกระดานผู้โชคดีอัปเดตตามรอบ polling
+- เมื่อกิจกรรมถูกหยุดชั่วคราว ผู้เล่นเห็นข้อความแจ้งและเปิดลูกไม่ได้ จนกว่าแอดมินจะกดเล่นต่อ
 - เมื่อรางวัลหมด สถานะเปลี่ยนเป็น `PRIZES_EXHAUSTED` และปิดการเปิดลูกเพิ่ม
-- สร้างรอบใหม่ได้เฉพาะเมื่อรางวัลในรอบปัจจุบันหมดแล้ว และเก็บประวัติรอบเก่าไว้
+
+**ผู้ดูแล**
+- สร้างรอบกิจกรรม กำหนดจำนวนลูกบอล และเพิ่ม/แก้ไข/ลบของรางวัล (เฉพาะรอบ `DRAFT`)
+- ตรวจเงื่อนไข “จำนวนลูกบอล ≥ จำนวนรางวัล” ทั้งตอนแก้ไขและก่อนเริ่มเกม
+- เริ่มเกม → สุ่มตำแหน่งรางวัลฝั่งเซิร์ฟเวอร์และล็อกข้อมูลทันที
+- **หยุดชั่วคราว / เล่นต่อ / ยกเลิกกิจกรรม** ระหว่างรอบได้ (รายละเอียดในหัวข้อถัดไป)
+- ปิดรอบเมื่อรางวัลหมด และสร้างรอบใหม่ได้เฉพาะเมื่อรอบปัจจุบันไม่มีรางวัลเหลือ
 - ค้นหา/ส่งออก CSV ผู้โชคดีและผู้เล่น
 - ตั้งค่าสิทธิ์การเข้าเล่น: ทุกบัญชี / เฉพาะ `@kku.ac.th` / เฉพาะอีเมลในรายการ
+- ดูรายชื่อผู้ดูแลระบบ และดู Audit Log ทุกการกระทำสำคัญ (การเพิ่มผู้ดูแลทำในตาราง `admins` ผ่าน Appwrite Console)
 
-### ยังไม่ทำใน Phase 1 (ตามแผน)
+---
 
-- Appwrite Cloud, ฐานข้อมูลจริง, Google OAuth จริง, Realtime ของ Appwrite
-- Appwrite Functions สำหรับสุ่ม/เปิดลูกบอลฝั่งเซิร์ฟเวอร์
-- GitHub Actions + GitHub Pages deployment
-- การทดสอบพร้อมผู้เล่น 50–60 คนบนระบบจริง
+## วงจรสถานะของรอบกิจกรรม
+
+```
+DRAFT ──เริ่มเกม──► ACTIVE ──หยุด──► PAUSED
+                     │  ▲              │
+                     │  └──เล่นต่อ─────┘
+                     │
+                     ├──รางวัลหมด──► PRIZES_EXHAUSTED ──ปิดรอบ──► COMPLETED
+                     └──ยกเลิก──────────────────────────────────► COMPLETED
+```
+
+| สถานะ | ความหมาย | ผู้เล่นเปิดลูกได้ |
+|---|---|---|
+| `DRAFT` | ฉบับร่าง แก้ไขรางวัล/จำนวนลูกได้ | ไม่ได้ |
+| `ACTIVE` | กำลังเปิดกิจกรรม | ได้ |
+| `PAUSED` | หยุดชั่วคราวเพื่อแก้ไขข้อมูล | ไม่ได้ (`ROUND_PAUSED`) |
+| `PRIZES_EXHAUSTED` | รางวัลแจกครบแล้ว | ไม่ได้ |
+| `COMPLETED` | ปิดรอบหรือถูกยกเลิก (เก็บประวัติ) | ไม่ได้ |
+
+### การหยุด / เล่นต่อ / ยกเลิก
+
+| การกระทำ | ทำได้เมื่อ | ผลลัพธ์ |
+|---|---|---|
+| **หยุดชั่วคราว** | รอบเป็น `ACTIVE` | เปลี่ยนเป็น `PAUSED` ผู้เล่นเปิดลูกไม่ได้ แต่ลูกบอล/รางวัล/ผลที่แจกแล้วยังอยู่ครบ |
+| **เล่นต่อ** | รอบเป็น `PAUSED` และไม่มีรอบ `ACTIVE` อื่น | กลับเป็น `ACTIVE` โดยใช้ลูกบอลและตำแหน่งรางวัลชุดเดิม |
+| **ยกเลิกกิจกรรม** | รอบยังไม่ `COMPLETED` | เปลี่ยนเป็น `COMPLETED` ทันที ย้อนกลับไม่ได้ แต่ประวัติผู้โชคดีและ Audit Log ยังอยู่ |
+
+**ระหว่าง `PAUSED` แก้ไขได้เฉพาะ:** ชื่อรอบ รายละเอียด ช่วงเวลาเริ่ม/สิ้นสุด
+**ล็อกไว้ไม่ให้แก้:** จำนวนลูกบอล รายการของรางวัล จำนวนรางวัล และตำแหน่งรางวัลในลูกบอล
+
+### กติกาการป้องกันรอบซ้อน
+
+- ระบบอนุญาตให้มีรอบที่ยังเหลือรางวัลได้เพียงรอบเดียวในสถานะ `ACTIVE`/`PAUSED`
+- ถ้ามีรอบดังกล่าวอยู่ การ **สร้างรอบใหม่ / เริ่มเกม / เล่นต่อ** จะถูกบล็อกจนกว่าจะแจกครบ หยุด หรือยกเลิกรอบนั้น
+- ประวัติทุกรอบจะถูกเก็บไว้ ไม่ถูกลบเมื่อเริ่มรอบใหม่
+
+---
+
+## การติดตั้งและ deploy
+
+### สิ่งที่ต้องมี
+
+- Node.js 18 ขึ้นไป
+- Appwrite CLI (ติดตั้งด้วย `npm install -g appwrite-cli`; บน Windows ที่บล็อกสคริปต์ `.ps1` ให้เรียก `npm.cmd` / `appwrite.cmd`)
+- สิทธิ์เจ้าของโปรเจกต์ Appwrite `6b18192ed4df28375534`
+
+### 1) Push schema (ตาราง) ขึ้น cloud
+
+```powershell
+cd "D:\github\HR STAR GIFT"
+appwrite.cmd login
+appwrite.cmd push tables
+```
+
+> - **ห้ามใช้ `--prune`** เพราะอาจลบตาราง/คอลัมน์ที่ไม่มีใน config
+> - หลัง push ให้เปิด Appwrite Console → Database `hr_star_gift` → ตาราง `rounds` → คอลัมน์ `status`
+>   แล้วตรวจว่ามีค่า `PAUSED` อยู่จริง (ถ้า CLI ไม่อัปเดต enum ให้เพิ่มเองใน Console)
+
+### 2) Push functions
+
+```powershell
+appwrite.cmd push functions
+```
+
+ตรวจว่า Environment Variables ของทั้งสองฟังก์ชันมี `APPWRITE_API_KEY`
+(ค่า key ต้องมีสิทธิ์อ่าน/เขียนตารางในฐานข้อมูลนี้) และใช้ runtime `node-22`
+
+### 3) ตั้งค่า OAuth และเว็บ
+
+- Google Cloud Console → OAuth Client → Authorized JavaScript origins ต้องมีโดเมนที่ใช้งานจริง
+  (เช่น `http://localhost:5173` และ `https://dinoeater-th.github.io`)
+- Appwrite Console → Auth → Google เปิด provider และใส่ Client ID/Secret
+- Deploy ไฟล์เว็บ (GitHub Pages หรือ hosting ใดก็ได้ที่เป็น HTTPS)
+- เมื่อแก้ไฟล์ที่ถูกแคช ให้ bump `CACHE_VERSION` ใน `sw.js` ทุกครั้ง
 
 ---
 
 ## วิธีเปิดทดสอบบนเครื่อง
 
-ต้องมี **Node.js 18 ขึ้นไป** (เครื่องนี้มีแล้ว) แล้วเปิด PowerShell ในโฟลเดอร์โปรเจกต์:
+ต้องมี **Node.js 18 ขึ้นไป** แล้วเปิด PowerShell ในโฟลเดอร์โปรเจกต์:
 
 ```powershell
-npm run dev
+node scripts/serve.mjs
+# หรือถ้า npm ใช้งานได้: npm run dev
 ```
 
-จากนั้นเปิดเบราว์เซอร์ที่ **http://localhost:5173**
+เปิดเบราว์เซอร์ที่ **http://localhost:5173**
 
 > ต้องเปิดผ่าน `http://` ไม่ใช่ดับเบิลคลิกไฟล์ `index.html` เพราะระบบใช้ ES Modules และ Service Worker
 
 ### บัญชีทดลอง
 
-| บทบาท | อีเมล | วิธีเข้า |
-|---|---|---|
-| ผู้เล่น | `nattapon.j@kku.ac.th` | ปุ่ม “เข้าสู่ระบบด้วย Google” ในหน้าเข้าสู่ระบบ |
-| ผู้ดูแลระบบ | `pongka@kku.ac.th` | บัญชีทดลอง “ผู้ดูแลระบบ (Admin)” |
+ในโหมดจริง (ค่าเริ่มต้น `DEMO_MODE: false` ใน `js/config.js`) ต้องเข้าสู่ระบบด้วย Google
+บัญชีที่จะเห็นเมนูผู้ดูแลต้องเป็นอีเมลในตาราง `admins` หรืออีเมลผู้ดูแลหลัก `pongka@kku.ac.th`
 
-ทดสอบสิทธิ์ถูกปฏิเสธได้ที่หัวข้อ “ทดสอบบัญชีที่ไม่ได้รับอนุญาต” แล้วลองอีเมล `somchai@gmail.com`
+### โหมดสาธิต (สำหรับพัฒนา UI โดยไม่ต่อเน็ต)
 
-### ทดสอบ Realtime
-
-เปิด `board.html` อีกแท็บ (หรืออีกเบราว์เซอร์) แล้วเปิดลูกบอลในหน้า `player.html`
-ลูกบอลจะหายจากทุกแท็บ และชื่อผู้โชคดีจะขึ้นบนกระดานภายในไม่กี่วินาที
+เปลี่ยน `DEMO_MODE: true` ใน `js/config.js` แล้วรีโหลด — ระบบจะใช้ `js/demo/demo-backend.js`
+เก็บข้อมูลใน `localStorage` ของเบราว์เซอร์ และปุ่ม Google จะเข้าสู่ระบบเป็นบัญชีผู้ดูแลหลักทันที
+**ห้ามใช้โหมดนี้จับรางวัลจริง**
 
 ### ตรวจสอบโค้ดและรันชุดทดสอบ
 
 ```powershell
-npm run check   # ตรวจ syntax, ไฟล์ที่อ้างอิง, import, และข้อมูลลับ
-npm test        # ชุดทดสอบหน่วยของฟังก์ชันกลาง (ui.js)
+node scripts/check.mjs        # syntax, ไฟล์ที่อ้างอิง, import, ข้อมูลลับ, functions
+node --test tests/*.test.mjs  # ชุดทดสอบหน่วยของฟังก์ชันกลาง (ui.js)
 ```
 
 ---
@@ -87,12 +193,13 @@ npm test        # ชุดทดสอบหน่วยของฟังก�
 ```
 hr-star-gift/
 ├── index.html                 หน้าแรก
-├── login.html                 เข้าสู่ระบบ
+├── login.html                 เข้าสู่ระบบ (Google OAuth)
 ├── player.html                หน้าเล่นเกม
 ├── admin.html                 คอนโซลผู้ดูแล
 ├── board.html                 กระดานผู้โชคดี (Live Board)
 ├── manifest.webmanifest       PWA manifest
-├── sw.js                      Service Worker
+├── sw.js                      Service Worker (bump CACHE_VERSION เมื่อ deploy)
+├── appwrite.config.json       schema 9 ตาราง + functions (ใช้กับ Appwrite CLI)
 ├── css/
 │   ├── main.css               ระบบดีไซน์หลัก + หน้าแรก + Login
 │   ├── animation.css          อนิเมชันและเอฟเฟกต์
@@ -101,45 +208,58 @@ hr-star-gift/
 │   └── board.css              กระดาน LIVE
 ├── js/
 │   ├── config.js              ค่าตั้งต้น (ไม่มี secret)
-│   ├── app.js                 งานกลางของทุกหน้า
-│   ├── ui.js                  ไอคอน ลูกบอล SVG Toast Modal
+│   ├── app.js                 งานกลางของทุกหน้า + แปลง error code
+│   ├── ui.js                  ไอคอน ลูกบอล SVG Toast Modal สถานะรอบ
 │   ├── audio.js               เสียงสังเคราะห์ด้วย Web Audio
 │   ├── starfield.js           พื้นหลังอวกาศ
-│   ├── data.js                Data Layer (สลับ Demo → Appwrite ใน Phase 2)
+│   ├── data.js                Data Layer (เลือก Demo/Appwrite แบบ lazy-load)
+│   ├── appwrite-backend.js    ตัวเชื่อม Appwrite จริง (Auth + Functions)
 │   ├── auth.js                Session + ป้องกันหน้า
-│   ├── demo/demo-backend.js   Backend จำลอง (ใช้เฉพาะเดโม)
+│   ├── demo/demo-backend.js   Backend จำลอง (ใช้เฉพาะโหมดสาธิต)
 │   ├── home.js / login.js / player.js / admin.js / board.js
-│   └── realtime.js            (จะเพิ่มใน Phase 4 — ปัจจุบันใช้ subscribe ใน data layer)
+├── appwrite-functions/
+│   ├── open-ball/             router: open-ball, create-round, start-round, admin-actions
+│   └── get-game-state/        อ่านสถานะเกมแบบปลอดภัย
 ├── assets/
-│   ├── images/                โลโก้ อวตาร และรูปของรางวัล (ออกแบบใหม่ทั้งหมด)
+│   ├── images/                โลโก้ อวตาร และรูปของรางวัล
 │   ├── icons/
 │   ├── sounds/                (เสียงสร้างด้วย Web Audio จึงยังไม่มีไฟล์เสียง)
 │   └── fonts/                 (ใช้ Google Fonts: Prompt + Sarabun)
-├── appwrite-functions/        (Phase 2–4)
 ├── docs/
-│   ├── USER_MANUAL_TH.md
-│   └── ...                    (คู่มือเต็มจะเพิ่มใน Phase 6)
+│   └── USER_MANUAL_TH.md      คู่มือการใช้งาน
 ├── scripts/                   dev server + ตัวตรวจโค้ด
-└── tests/                     ชุดทดสอบ (Phase 6)
+└── tests/                     ชุดทดสอบ
 ```
 
 ---
 
-## หมายเหตุด้านความปลอดภัยของเวอร์ชันปัจจุบัน (ก่อนเชื่อม Appwrite)
+## หมายเหตุด้านความปลอดภัย
 
-- ข้อมูลทั้งหมดอยู่ใน `localStorage` ของเบราว์เซอร์ และซิงก์ข้ามแท็บด้วย `BroadcastChannel`
-- การตรวจสิทธิ์ Admin ในเดโมทำที่ชั้นข้อมูล (`demo-backend.js`) ทุกครั้ง แต่ยังไม่ใช่การตรวจฝั่งเซิร์ฟเวอร์จริง
-- ตำแหน่งรางวัลถูกเก็บในข้อมูลเดโมและไม่ถูกส่งออกผ่าน API สาธารณะ (`getPublicGameState` ตัด `prizeId` ออก) แต่ยังสามารถเข้าถึงได้จากเครื่องผู้ใช้
-- **ค่าลับทุกชนิด (API Key, Server Secret) จะอยู่ใน Appwrite Environment Variables เท่านั้น และจะไม่ถูก commit ลง GitHub**
+- **ค่าลับทุกชนิด (API Key, Server Secret) อยู่ใน Appwrite Environment Variables เท่านั้น** ไม่ถูก commit ลง GitHub
+- ฝั่งเบราว์เซอร์ใช้ Appwrite Web SDK โดยไม่มี API key และเรียกข้อมูลผ่าน Functions เท่านั้น
+- ทุกคำสั่งของผู้ดูแลถูกตรวจสิทธิ์ที่เซิร์ฟเวอร์อีกครั้ง (อีเมลต้องอยู่ในตาราง `admins` หรือเป็นผู้ดูแลหลัก)
+- `get-game-state` ตัด `prizeId` ของลูกบอลที่ยังไม่เปิดออก จึงเดาตำแหน่งรางวัลจากหน้าเว็บไม่ได้
+- ตำแหน่งรางวัลถูกสุ่มด้วย `crypto.randomInt` (Fisher–Yates) ฝั่งเซิร์ฟเวอร์ และเก็บในตาราง `balls`
+- การกันเปิดซ้ำ/เปิดลูกเดียวกันอาศัย unique index ของฐานข้อมูล:
+  `plays(roundId, userId)`, `plays(ballId)` และ `balls(roundId, number)` — ไม่ใช่การเช็กฝั่ง client
+- Audit Log บันทึกการสร้าง/แก้ไข/เริ่ม/หยุด/เล่นต่อ/ยกเลิก/ปิดรอบ และการเปิดลูกบอล
+
+---
+
+## ข้อจำกัดของเวอร์ชันปัจจุบัน
+
+- “เรียลไทม์” ใช้การ polling `get-game-state` ทุก ~4 วินาที (ยังไม่ได้ใช้ Appwrite Realtime)
+- แพ็กเกจฟรีสร้างได้ 2 ฟังก์ชัน จึงรวม endpoint ฝั่งแอดมินไว้ใน `open-ball` router
+- ยังไม่มี GitHub Actions — deploy เว็บเป็นขั้นตอนmanual และต้อง bump `CACHE_VERSION` เอง
+- ยังไม่ได้ทดสอบกับผู้เล่นจริงพร้อมกัน 50–60 คนบนระบบจริง
 
 ---
 
 ## แผนดำเนินการถัดไป
 
-- **Phase 2** — Appwrite Cloud, Database Schema, Google OAuth, Admin จาก Backend, Permissions
-- **Phase 3** — Round & Prize Management จริงผ่าน Functions
-- **Phase 4** — Lucky Draw Engine (Secure Random ฝั่งเซิร์ฟเวอร์), Atomic open-ball, Realtime
-- **Phase 5** — Live Board, Winners History, Export, Reset รอบใหม่
+- **Phase 3** — เก็บรายละเอียดการจัดการรอบ/รางวัล (validation, สิทธิ์, ประวัติ) ให้ครบ
+- **Phase 4** — เปลี่ยน polling เป็น Appwrite Realtime, ตรวจ race condition ซ้ำด้วยการทดสอบโหลด
+- **Phase 5** — Live Board และ Export ขั้นสุดท้าย, Reset รอบใหม่
 - **Phase 6** — Security Review, ทดสอบ 50–60 คน, PWA, คู่มือครบชุด, Deploy GitHub Pages
 
 ---

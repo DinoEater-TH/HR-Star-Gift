@@ -90,9 +90,12 @@ export default async function ({ req, res, log, error }) {
     catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบรอบกิจกรรม'); }
     if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'เริ่มเกมได้เฉพาะรอบที่เป็นฉบับร่าง (DRAFT) เท่านั้น');
 
-    /* ห้ามมีรอบ ACTIVE อื่นที่ยังเหลือรางวัล */
-    const activeRes = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('status', 'ACTIVE'), sdk.Query.limit(5)]);
-    const blocking = (activeRes.rows || []).find((r) => r.$id !== roundId && r.awardedPrizes < r.totalPrizes);
+    /* ห้ามมีรอบ ACTIVE/PAUSED อื่นที่ยังเหลือรางวัล */
+    const activeRes = await tdb.listRows(DB, 'rounds', [
+      sdk.Query.equal('status', ['ACTIVE', 'PAUSED']),
+      sdk.Query.limit(10)
+    ]);
+    const blocking = (activeRes.rows || []).find((r) => r.$id !== roundId && Number(r.awardedPrizes) < Number(r.totalPrizes));
     if (blocking) {
       throw httpError(409, 'ROUND_LOCKED', `ยังมีรอบ "${blocking.name}" ที่เปิดอยู่และเหลือรางวัล ${blocking.totalPrizes - blocking.awardedPrizes} ชิ้น จึงยังเริ่มรอบใหม่ไม่ได้`);
     }

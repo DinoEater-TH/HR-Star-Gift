@@ -1,7 +1,7 @@
 /* ============================================================
    HR Star Gift — demo-backend.js  (ใช้เฉพาะโหมดสาธิต)
    ------------------------------------------------------------
-   ⚠️ นี่คือ "ตัวจำลอง Backend" สำหรับ Phase 1 เพื่อทดสอบหน้าจอ
+   ⚠️ นี่คือ "ตัวจำลอง Backend" สำหรับโหมดสาธิต เพื่อทดสอบหน้าจอ
       ข้อมูลเก็บใน localStorage ของเบราว์เซอร์ และซิงก์ข้ามแท็บ
       ด้วย BroadcastChannel — ไม่ใช่ฐานข้อมูลจริงและห้ามใช้ในที่ทำงานจริง
 
@@ -497,7 +497,8 @@ export const DemoBackend = {
     const state = readState();
     const round = roundId
       ? state.rounds.find((r) => r.id === roundId)
-      : [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PRIZES_EXHAUSTED')
+      : [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PAUSED')
+        || [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED')
         || [...state.rounds].reverse().find((r) => r.status === 'READY' || r.status === 'DRAFT');
 
     if (!round) {
@@ -612,6 +613,8 @@ export const DemoBackend = {
 
     const round = [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' && state.balls.some((b) => b.roundId === r.id));
     if (!round) {
+      const paused = [...state.rounds].reverse().find((r) => r.status === 'PAUSED');
+      if (paused) throw error('ROUND_PAUSED', 'กิจกรรมถูกหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
       const exhausted = [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED');
       if (exhausted) throw error('PRIZES_EXHAUSTED', 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว');
       throw error('NO_ACTIVE_ROUND', 'ยังไม่มีรอบกิจกรรมที่เปิดอยู่');
@@ -705,7 +708,7 @@ export const DemoBackend = {
     if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
     const state = readState();
     state.rounds.forEach((r) => syncRoundCounters(state, r));
-    const current = [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PRIZES_EXHAUSTED');
+    const current = [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PAUSED' || r.status === 'PRIZES_EXHAUSTED');
     const currentPrizes = current ? state.prizes.filter((p) => p.roundId === current.id) : [];
     return {
       totals: {
@@ -739,7 +742,7 @@ export const DemoBackend = {
       throw error('VALIDATION', `จำนวนลูกบอลต้องอยู่ระหว่าง ${CONFIG.MIN_BALLS} - ${CONFIG.MAX_BALLS} ลูก`);
     }
 
-    const blocking = state.rounds.find((r) => (r.status === 'ACTIVE' || r.status === 'READY'));
+    const blocking = state.rounds.find((r) => (r.status === 'ACTIVE' || r.status === 'PAUSED' || r.status === 'READY'));
     if (blocking) {
       const remaining = Math.max(0, blocking.totalPrizes - blocking.awardedPrizes);
       throw error(
@@ -783,7 +786,9 @@ export const DemoBackend = {
     const state = readState();
     const round = state.rounds.find((r) => r.id === roundId);
     if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
-    if (round.status !== 'DRAFT') throw error('ROUND_LOCKED', 'แก้ไขได้เฉพาะรอบที่เป็นฉบับร่าง (DRAFT) เท่านั้น');
+    if (!['DRAFT', 'PAUSED'].includes(round.status)) {
+      throw error('ROUND_LOCKED', 'แก้ไขได้เฉพาะรอบฉบับร่างหรือรอบที่หยุดชั่วคราวเท่านั้น');
+    }
 
     if (patch.name !== undefined) {
       const title = String(patch.name).trim();
@@ -795,6 +800,9 @@ export const DemoBackend = {
       const balls = Number(patch.ballCount);
       if (!Number.isInteger(balls) || balls < CONFIG.MIN_BALLS || balls > CONFIG.MAX_BALLS) {
         throw error('VALIDATION', `จำนวนลูกบอลต้องอยู่ระหว่าง ${CONFIG.MIN_BALLS} - ${CONFIG.MAX_BALLS} ลูก`);
+      }
+      if (round.status === 'PAUSED' && balls !== Number(round.totalBalls)) {
+        throw error('VALIDATION', 'เปลี่ยนจำนวนลูกบอลไม่ได้หลังเริ่มเกมแล้ว');
       }
       if (balls < round.totalPrizes) {
         throw error('VALIDATION', `จำนวนลูกบอล (${balls}) ต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด (${round.totalPrizes})`);
@@ -915,7 +923,7 @@ export const DemoBackend = {
 
     // ต้องมีรอบที่เปิดอยู่ได้ทีละรอบเท่านั้น
     const otherActive = state.rounds.find(
-      (r) => r.id !== round.id && (r.status === 'ACTIVE' || r.status === 'READY')
+      (r) => r.id !== round.id && (r.status === 'ACTIVE' || r.status === 'PAUSED' || r.status === 'READY')
     );
     if (otherActive) {
       const remaining = Math.max(0, otherActive.totalPrizes - otherActive.awardedPrizes);
@@ -968,6 +976,53 @@ export const DemoBackend = {
     audit(state, 'ROUND_COMPLETED', `ปิดรอบ "${round.name}"`);
     writeState(state, { type: 'round-completed', detail: { roundId } });
     return true;
+  },
+
+  async pauseRound(roundId) {
+    await delay(220);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status !== 'ACTIVE') throw error('ROUND_LOCKED', 'หยุดได้เฉพาะรอบที่กำลังเปิดอยู่เท่านั้น');
+    round.status = 'PAUSED';
+    round.updatedAt = nowISO();
+    audit(state, 'ROUND_PAUSED', `หยุดรอบ "${round.name}" ชั่วคราว`);
+    writeState(state, { type: 'round-updated', detail: { roundId } });
+    return clone(round);
+  },
+
+  async resumeRound(roundId) {
+    await delay(220);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status !== 'PAUSED') throw error('ROUND_LOCKED', 'กลับมาเล่นต่อได้เฉพาะรอบที่หยุดชั่วคราวเท่านั้น');
+    const other = state.rounds.find((r) => r.id !== round.id && r.status === 'ACTIVE');
+    if (other) throw error('ROUND_LOCKED', `ยังมีรอบ "${other.name}" เปิดอยู่ กรุณาหยุดหรือปิดรอบนั้นก่อน`);
+    round.status = 'ACTIVE';
+    round.updatedAt = nowISO();
+    audit(state, 'ROUND_RESUMED', `กลับมาเล่นต่อรอบ "${round.name}"`);
+    writeState(state, { type: 'round-updated', detail: { roundId } });
+    return clone(round);
+  },
+
+  async cancelRound(roundId) {
+    await delay(260);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status === 'COMPLETED') throw error('ROUND_LOCKED', 'รอบนี้ปิดหรือถูกยกเลิกไปแล้ว');
+    round.status = 'COMPLETED';
+    round.completedAt = nowISO();
+    audit(state, 'ROUND_CANCELLED', `ยกเลิกกิจกรรมรอบ "${round.name}"`);
+    writeState(state, { type: 'round-completed', detail: { roundId } });
+    return clone(round);
   },
 
   async listWinners({ roundId = null, search = '' } = {}) {

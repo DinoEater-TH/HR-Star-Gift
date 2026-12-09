@@ -88,9 +88,21 @@ export default async function ({ req, res, log, error }) {
     }
 
     /* ---------- รอบที่เปิดอยู่ ---------- */
-    const activeRes = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('status', 'ACTIVE'), sdk.Query.limit(1)]);
+    const activeRes = await tdb.listRows(DB, 'rounds', [
+      sdk.Query.equal('status', 'ACTIVE'),
+      sdk.Query.orderDesc('$createdAt'),
+      sdk.Query.limit(1)
+    ]);
     let round = (activeRes.rows || [])[0] || null;
     if (!round) {
+      const pausedRes = await tdb.listRows(DB, 'rounds', [
+        sdk.Query.equal('status', 'PAUSED'),
+        sdk.Query.orderDesc('$createdAt'),
+        sdk.Query.limit(1)
+      ]);
+      if ((pausedRes.rows || []).length) {
+        return fail(res, 409, 'ROUND_PAUSED', 'กิจกรรมถูกหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+      }
       const exhaustedRes = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('status', 'PRIZES_EXHAUSTED'), sdk.Query.limit(1)]);
       if ((exhaustedRes.rows || []).length) {
         return fail(res, 409, 'PRIZES_EXHAUSTED', 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว');

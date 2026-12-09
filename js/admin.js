@@ -1,6 +1,6 @@
 /* ============================================================
    HR Star Gift — admin.js
-   คอนโซลผู้ดูแลระบบ (Phase 1 ใช้ข้อมูลสาธิต)
+   คอนโซลผู้ดูแลระบบ (Phase 2 ใช้ข้อมูลจริงผ่าน Appwrite Functions)
    - ทุกการเรียกข้อมูลจะถูกตรวจสิทธิ์ Admin ที่ชั้นข้อมูล (Backend จำลอง)
    - Phase 2 จะเปลี่ยนไปตรวจที่ Appwrite Functions จริง
    ============================================================ */
@@ -227,7 +227,7 @@ async function renderDashboard(seq) {
         <div class="dash-hero-side">
           <button type="button" class="btn btn-primary btn-sm" data-action="goto-rounds">${icon('settings')} จัดการรอบกิจกรรม</button>
           ${r.status === 'DRAFT' ? `<button type="button" class="btn btn-ghost btn-sm" data-action="goto-prizes">${icon('gift')} เพิ่มของรางวัล</button>` : ''}
-          ${r.status === 'ACTIVE' ? `<button type="button" class="btn btn-ghost btn-sm" data-action="view-round">${icon('target')} ดูสถานะรอบ</button>` : ''}
+          ${['ACTIVE', 'PAUSED'].includes(r.status) ? `<button type="button" class="btn btn-ghost btn-sm" data-action="view-round">${icon('target')} ดูสถานะรอบ</button>` : ''}
           ${exhausted ? `<button type="button" class="btn btn-gold btn-sm" data-action="new-round">${icon('refresh')} สร้างรอบใหม่</button>` : ''}
           <a class="btn btn-ghost btn-sm" href="board.html" target="_blank" rel="noopener">${icon('tv')} เปิดกระดาน LIVE</a>
         </div>
@@ -305,16 +305,21 @@ async function renderRounds(seq) {
   rounds = await Data.listRounds();
   if (seq !== navSeq) return;
   const active = rounds.find((r) => r.status === 'ACTIVE');
-  const blocking = active && active.totalPrizes > active.awardedPrizes;
+  const paused = rounds.find((r) => r.status === 'PAUSED');
+  const blockingRound = (active && active.totalPrizes > active.awardedPrizes)
+    ? active
+    : (paused && paused.totalPrizes > paused.awardedPrizes ? paused : null);
+  const blocking = !!blockingRound;
 
   const cards = rounds.map((r) => {
     const isDraft = r.status === 'DRAFT';
     const isExhausted = r.status === 'PRIZES_EXHAUSTED';
     const isActive = r.status === 'ACTIVE';
+    const isPaused = r.status === 'PAUSED';
     const insufficient = r.totalBalls < r.totalPrizes;
     return `
-      <article class="round-card ${isActive || isExhausted ? 'is-current' : ''}">
-        ${isActive ? '<span class="rc-badge-current">รอบปัจจุบัน</span>' : ''}
+      <article class="round-card ${isActive || isPaused || isExhausted ? 'is-current' : ''}">
+        ${isActive || isPaused ? '<span class="rc-badge-current">รอบปัจจุบัน</span>' : ''}
         <div class="rc-top">
           <div class="min-w-0">
             <div class="rc-name">${esc(r.name)}</div>
@@ -339,20 +344,32 @@ async function renderRounds(seq) {
               ? `รางวัล ${formatNumber(r.totalPrizes)} ชิ้น / ลูกบอล ${formatNumber(r.totalBalls)} ลูก ${insufficient ? '— ไม่เพียงพอ' : '— เพียงพอ'}`
               : 'ยังไม่มีของรางวัล — เพิ่มรางวัลก่อนเริ่มเกม'}
           </div>` : ''}
+        ${isPaused ? `
+          <div class="validation-box" style="padding:8px 11px;border-color:rgba(255,190,90,.35);background:rgba(255,190,90,.08);color:#ffd9a3">
+            ${icon('pause')} หยุดชั่วคราว — ผู้เล่นเปิดลูกบอลไม่ได้ แก้ไขข้อมูลแล้วกด “เล่นต่อ” เพื่อเปิดกิจกรรมอีกครั้ง
+          </div>` : ''}
         <div class="rc-actions">
           ${isDraft ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="prizes" data-id="${esc(r.id)}">${icon('gift')} จัดการรางวัล</button>
-            <button type="button" class="btn btn-gold btn-sm" data-act="start" data-id="${esc(r.id)}" ${r.totalPrizes < 1 || insufficient ? 'disabled title="ต้องมีรางวัลและลูกบอลเพียงพอก่อนเริ่ม"' : blocking ? `disabled title="ยังมีรอบ &quot;${esc(active.name)}&quot; เปิดอยู่และเหลือรางวัล"` : ''}>${icon('play')} เริ่มเกม</button>
+            <button type="button" class="btn btn-gold btn-sm" data-act="start" data-id="${esc(r.id)}" ${r.totalPrizes < 1 || insufficient ? 'disabled title="ต้องมีรางวัลและลูกบอลเพียงพอก่อนเริ่ม"' : blocking ? `disabled title="ยังมีรอบ &quot;${esc(blockingRound.name)}&quot; เปิดอยู่และเหลือรางวัล"` : ''}>${icon('play')} เริ่มเกม</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="${esc(r.id)}">${icon('edit')} แก้ไข</button>
             <button type="button" class="btn btn-danger btn-sm btn-icon-only" data-act="delete" data-id="${esc(r.id)}" title="ลบรอบฉบับร่าง" aria-label="ลบรอบ">${icon('trash')}</button>
           ` : isExhausted ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <button type="button" class="btn btn-gold btn-sm" data-act="new-round">${icon('refresh')} สร้างรอบใหม่</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="complete" data-id="${esc(r.id)}">${icon('check')} ปิดรอบ</button>
+          ` : isPaused ? `
+            <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="${esc(r.id)}">${icon('edit')} แก้ไขข้อมูล</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="prizes" data-id="${esc(r.id)}">${icon('gift')} ดูรางวัล</button>
+            <button type="button" class="btn btn-gold btn-sm" data-act="resume" data-id="${esc(r.id)}">${icon('play')} เล่นต่อ</button>
+            <button type="button" class="btn btn-danger btn-sm" data-act="cancel" data-id="${esc(r.id)}">${icon('alert')} ยกเลิกกิจกรรม</button>
           ` : isActive ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <a class="btn btn-ghost btn-sm" href="board.html" target="_blank" rel="noopener">${icon('tv')} กระดาน LIVE</a>
             <button type="button" class="btn btn-ghost btn-sm" data-act="prizes" data-id="${esc(r.id)}">${icon('gift')} ดูรางวัล</button>
+            <button type="button" class="btn btn-gold btn-sm" data-act="pause" data-id="${esc(r.id)}">${icon('pause')} หยุดชั่วคราว</button>
+            <button type="button" class="btn btn-danger btn-sm" data-act="cancel" data-id="${esc(r.id)}">${icon('alert')} ยกเลิกกิจกรรม</button>
           ` : `
             <button type="button" class="btn btn-ghost btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="new-round">${icon('plus')} สร้างรอบใหม่</button>
@@ -376,7 +393,7 @@ async function renderRounds(seq) {
     ${blocking ? `
       <div class="lock-banner">
         ${icon('lock')}
-        <div><strong>ยังสร้างรอบใหม่ไม่ได้</strong> — รอบ "${esc(active.name)}" ยังเหลือรางวัล ${formatNumber(Math.max(0, active.totalPrizes - active.awardedPrizes))} ชิ้น
+        <div><strong>ยังสร้างรอบใหม่ไม่ได้</strong> — รอบ "${esc(blockingRound.name)}" ยังเหลือรางวัล ${formatNumber(Math.max(0, blockingRound.totalPrizes - blockingRound.awardedPrizes))} ชิ้น
         ระบบอนุญาตให้สร้างรอบใหม่เมื่อรางวัลในรอบปัจจุบันถูกแจกครบแล้วเท่านั้น</div>
       </div>` : ''}
     ${rounds.length ? `<div class="round-grid">${cards}</div>` : `
@@ -397,6 +414,9 @@ async function renderRounds(seq) {
       if (act === 'edit') { const r = rounds.find((x) => x.id === id); if (r) openRoundForm(r); }
       if (act === 'delete') deleteRoundFlow(id);
       if (act === 'complete') completeRoundFlow(id);
+      if (act === 'pause') pauseRoundFlow(id);
+      if (act === 'resume') resumeRoundFlow(id);
+      if (act === 'cancel') cancelRoundFlow(id);
       if (act === 'new-round') beginNewRound();
     });
   });
@@ -406,7 +426,7 @@ async function beginNewRound() {
   try {
     const list = await Data.listRounds();
     rounds = list;
-    const blocking = list.find((r) => ['ACTIVE', 'READY'].includes(r.status));
+    const blocking = list.find((r) => ['ACTIVE', 'PAUSED', 'READY'].includes(r.status));
     if (blocking) {
       const remaining = Math.max(0, blocking.totalPrizes - blocking.awardedPrizes);
       toast(`รอบ "${blocking.name}" ยังเหลือรางวัล ${formatNumber(remaining)} ชิ้น จึงยังสร้างรอบใหม่ไม่ได้`, 'error', 'ยังมีรางวัลเหลือ');
@@ -420,9 +440,14 @@ async function beginNewRound() {
 
 function openRoundForm(round = null) {
   const isEdit = !!round;
+  const isPaused = round?.status === 'PAUSED';
   const m = createModal({
     title: isEdit ? 'แก้ไขรอบกิจกรรม' : 'สร้างรอบกิจกรรมใหม่',
-    subtitle: isEdit ? 'แก้ไขได้เฉพาะรอบฉบับร่าง' : 'กำหนดชื่อและจำนวนลูกบอล จากนั้นเพิ่มของรางวัลในขั้นถัดไป',
+    subtitle: isEdit
+      ? (isPaused
+        ? 'รอบถูกหยุดชั่วคราว — แก้ไขชื่อ รายละเอียด และช่วงเวลาได้ แต่จำนวนลูกบอลถูกล็อกไว้แล้ว'
+        : 'แก้ไขได้เฉพาะรอบฉบับร่าง')
+      : 'กำหนดชื่อและจำนวนลูกบอล จากนั้นเพิ่มของรางวัลในขั้นถัดไป',
     size: 'wide',
     body: `
       <form id="round-form" novalidate>
@@ -439,8 +464,10 @@ function openRoundForm(round = null) {
           </div>
           <div class="field">
             <label for="rf-balls">จำนวนลูกบอล <span style="color:var(--danger)">*</span></label>
-            <input class="input" id="rf-balls" name="ballCount" type="number" min="1" max="1000" step="1" value="${esc(String(round?.totalBalls || 50))}" required>
-            <span class="hint">1–1,000 ลูก และต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด</span>
+            <input class="input" id="rf-balls" name="ballCount" type="number" min="1" max="1000" step="1" value="${esc(String(round?.totalBalls || 50))}" required ${isPaused ? 'disabled' : ''}>
+            <span class="hint">${isPaused
+              ? 'จำนวนลูกบอลถูกใช้เริ่มเกมแล้ว จึงเปลี่ยนไม่ได้ระหว่างหยุดชั่วคราว'
+              : '1–1,000 ลูก และต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด'}</span>
           </div>
           <div class="field">
             <span class="field-label">สรุปการตรวจสอบ</span>
@@ -459,7 +486,11 @@ function openRoundForm(round = null) {
         <div class="form-note hidden" id="rf-error" style="margin-top:6px"></div>
         <div class="form-note" style="margin-top:6px">
           ${icon('info')}
-          <span>${isEdit ? 'การแก้ไขจะมีผลกับข้อมูลรอบนี้ทันที' : 'หลังสร้างรอบแล้ว ระบบจะพาคุณไปเพิ่มของรางวัลทันที'} — เมื่อกดเริ่มเกม ระบบจะล็อกจำนวนลูกบอลและรายการรางวัลเพื่อป้องกันการเปลี่ยนแปลงระหว่างกิจกรรม</span>
+          <span>${isPaused
+            ? 'รอบนี้ถูกหยุดชั่วคราวอยู่ — บันทึกการแก้ไขแล้วกด “เล่นต่อ” ในหน้ารอบกิจกรรมเพื่อให้ผู้เล่นกลับมาเล่นได้'
+            : isEdit
+              ? 'การแก้ไขจะมีผลกับข้อมูลรอบนี้ทันที'
+              : 'หลังสร้างรอบแล้ว ระบบจะพาคุณไปเพิ่มของรางวัลทันที'} — เมื่อกดเริ่มเกม ระบบจะล็อกจำนวนลูกบอลและรายการรางวัลเพื่อป้องกันการเปลี่ยนแปลงระหว่างกิจกรรม</span>
         </div>
       </form>`,
     footer: `
@@ -499,7 +530,7 @@ function openRoundForm(round = null) {
     const payload = {
       name: form.querySelector('#rf-name').value.trim(),
       description: form.querySelector('#rf-desc').value.trim(),
-      ballCount: Number(ballsInput.value),
+      ballCount: isPaused ? Number(round.totalBalls) : Number(ballsInput.value),
       startsAt: form.querySelector('#rf-start').value ? new Date(form.querySelector('#rf-start').value).toISOString() : null,
       endsAt: form.querySelector('#rf-end').value ? new Date(form.querySelector('#rf-end').value).toISOString() : null
     };
@@ -542,7 +573,7 @@ async function startRoundFlow(roundId) {
     if (!round) throw new Error('ไม่พบรอบกิจกรรม');
 
     const otherActive = list.find(
-      (r) => r.id !== roundId && (r.status === 'ACTIVE' || r.status === 'READY')
+      (r) => r.id !== roundId && (r.status === 'ACTIVE' || r.status === 'PAUSED' || r.status === 'READY')
     );
     if (otherActive) {
       const remaining = Math.max(0, otherActive.totalPrizes - otherActive.awardedPrizes);
@@ -601,6 +632,77 @@ async function completeRoundFlow(roundId) {
     route();
   } catch (err) {
     toast(friendlyError(err), 'error');
+  }
+}
+
+/* หยุดรอบชั่วคราวเพื่อแก้ไขข้อมูล — ผู้เล่นเปิดลูกไม่ได้จนกว่าจะเล่นต่อ */
+async function pauseRoundFlow(roundId) {
+  const round = rounds.find((r) => r.id === roundId);
+  if (!round) return;
+  const ok = await confirmDialog({
+    title: 'หยุดรอบกิจกรรมชั่วคราว',
+    message: `
+      <div style="display:grid;gap:8px">
+        <div>หยุดรอบ <strong style="color:var(--gold)">${esc(round.name)}</strong> ชั่วคราวหรือไม่?</div>
+        <div>ผู้เล่นจะเปิดลูกบอลไม่ได้จนกว่าจะกด “เล่นต่อ” — รางวัล ลูกบอล และผลที่แจกไปแล้วยังอยู่ครบ</div>
+      </div>`,
+    confirmText: 'หยุดชั่วคราว'
+  });
+  if (!ok) return;
+  try {
+    await Data.pauseRound(roundId);
+    toast('หยุดรอบกิจกรรมชั่วคราวแล้ว — แก้ไขข้อมูลได้', 'success', 'หยุดชั่วคราว');
+    route();
+  } catch (err) {
+    toast(friendlyError(err), 'error', 'หยุดรอบไม่สำเร็จ');
+  }
+}
+
+/* กลับมาเล่นต่อจากรอบที่หยุดไว้ โดยใช้ลูกบอล/รางวัลชุดเดิม */
+async function resumeRoundFlow(roundId) {
+  const round = rounds.find((r) => r.id === roundId);
+  if (!round) return;
+  const ok = await confirmDialog({
+    title: 'กลับมาเล่นต่อ',
+    message: `
+      <div style="display:grid;gap:8px">
+        <div>เปิดรอบ <strong style="color:var(--gold)">${esc(round.name)}</strong> ให้ผู้เล่นกลับมาเล่นต่อหรือไม่?</div>
+        <div>ระบบจะใช้ลูกบอลและตำแหน่งรางวัลชุดเดิมทั้งหมด</div>
+      </div>`,
+    confirmText: 'เล่นต่อ'
+  });
+  if (!ok) return;
+  try {
+    await Data.resumeRound(roundId);
+    toast('เปิดรอบกิจกรรมให้เล่นต่อแล้ว', 'success', 'เล่นต่อ');
+    route();
+  } catch (err) {
+    toast(friendlyError(err), 'error', 'เปิดรอบต่อไม่สำเร็จ');
+  }
+}
+
+/* ยกเลิกกิจกรรมทั้งรอบ (ปิดถาวร แต่เก็บประวัติไว้) */
+async function cancelRoundFlow(roundId) {
+  const round = rounds.find((r) => r.id === roundId);
+  if (!round) return;
+  const ok = await confirmDialog({
+    title: 'ยกเลิกกิจกรรม',
+    message: `
+      <div style="display:grid;gap:8px">
+        <div>ยกเลิกกิจกรรมรอบ <strong style="color:var(--gold)">${esc(round.name)}</strong> หรือไม่?</div>
+        <div>รอบจะถูกปิดทันที ผู้เล่นจะเปิดลูกบอลไม่ได้อีก และ <strong>ไม่สามารถย้อนกลับได้</strong></div>
+        <div class="form-note">ประวัติผู้โชคดีและข้อมูลรอบเดิมจะยังถูกเก็บไว้ทั้งหมด</div>
+      </div>`,
+    confirmText: 'ยกเลิกกิจกรรม',
+    danger: true
+  });
+  if (!ok) return;
+  try {
+    await Data.cancelRound(roundId);
+    toast('ยกเลิกกิจกรรมเรียบร้อย', 'success');
+    route();
+  } catch (err) {
+    toast(friendlyError(err), 'error', 'ยกเลิกกิจกรรมไม่สำเร็จ');
   }
 }
 
@@ -668,7 +770,8 @@ async function openRoundDetail(roundId) {
             </div>`).join('') : '<div class="admin-empty" style="border:0;padding:20px">ยังไม่มีรางวัลในรอบนี้</div>'}
         </div>
         ${r.status === 'DRAFT' ? `
-          <div class="form-note mt-16">${icon('lock')}<span>รอบนี้ยังเป็นฉบับร่าง — แก้ไขรางวัลและจำนวนลูกบอลได้ ก่อนกดเริ่มเกม</span></div>` : `
+          <div class="form-note mt-16">${icon('lock')}<span>รอบนี้ยังเป็นฉบับร่าง — แก้ไขรางวัลและจำนวนลูกบอลได้ ก่อนกดเริ่มเกม</span></div>` : r.status === 'PAUSED' ? `
+          <div class="form-note mt-16" style="border-color:rgba(255,190,90,.3);background:rgba(255,190,90,.08);color:#ffd9a3">${icon('pause')}<span>รอบนี้หยุดชั่วคราว — แก้ไขชื่อ รายละเอียด และช่วงเวลาได้ แต่จำนวนลูกบอลและรางวัลถูกล็อกไว้แล้ว</span></div>` : `
           <div class="form-note mt-16">${icon('lock')}<span>รอบนี้เริ่มเกมแล้ว ข้อมูลรางวัลและจำนวนลูกบอลถูกล็อก ไม่สามารถแก้ไขได้</span></div>`}`,
       footer: `
         <button type="button" class="btn btn-ghost" data-act="close">ปิด</button>
@@ -704,6 +807,7 @@ async function renderPrizes(seq) {
   if (!prizeRoundId || !rounds.some((r) => r.id === prizeRoundId)) {
     const preferred = rounds.find((r) => r.status === 'DRAFT')
       || rounds.find((r) => r.status === 'ACTIVE')
+      || rounds.find((r) => r.status === 'PAUSED')
       || rounds.find((r) => r.status === 'PRIZES_EXHAUSTED')
       || rounds[0];
     prizeRoundId = preferred.id;
@@ -808,7 +912,7 @@ async function renderPrizes(seq) {
 }
 
 function statusLabelText(status) {
-  return { DRAFT: 'ฉบับร่าง', READY: 'พร้อมเริ่ม', ACTIVE: 'กำลังเปิด', PRIZES_EXHAUSTED: 'รางวัลหมด', COMPLETED: 'สิ้นสุดแล้ว' }[status] || status;
+  return { DRAFT: 'ฉบับร่าง', READY: 'พร้อมเริ่ม', ACTIVE: 'กำลังเปิด', PAUSED: 'หยุดชั่วคราว', PRIZES_EXHAUSTED: 'รางวัลหมด', COMPLETED: 'สิ้นสุดแล้ว' }[status] || status;
 }
 
 function openPrizeForm(round, prize = null) {

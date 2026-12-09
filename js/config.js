@@ -2,9 +2,9 @@
    HR Star Gift — config.js
    ค่าตั้งต้นของระบบ (ค่าที่เปิดเผยได้บนเว็บ ไม่ใช่ความลับ)
 
-   ⚠️ ใน Phase 1 ยังไม่เชื่อมต่อ Appwrite
-      ระบบทำงานด้วย demo backend ที่เก็บข้อมูลในเบราว์เซอร์
-      เพื่อ "สาธิตหน้าจอ" เท่านั้น — จะถูกแทนที่ใน Phase 2
+   Phase 2: ระบบเชื่อมต่อ Appwrite จริงแล้ว
+   เปิด DEMO_MODE เฉพาะเมื่อต้องการสาธิตหน้าจอแบบไม่ต่อเน็ต
+   (ข้อมูลจะเก็บใน localStorage ของเบราว์เซอร์เท่านั้น)
    ============================================================ */
 
 export const CONFIG = {
@@ -12,10 +12,10 @@ export const CONFIG = {
   APP_NAME_TH: 'ระบบสุ่มของรางวัล กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
   ORG_NAME: 'กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น',
 
-  /** true = ใช้ข้อมูลสาธิตในเบราว์เซอร์ / false = ใช้ Appwrite จริง (Phase 2) */
+  /** true = ใช้ข้อมูลสาธิตในเบราว์เซอร์ / false = ใช้ Appwrite จริง */
   DEMO_MODE: false,
 
-  /** อีเมลผู้ดูแลระบบหลัก — การตรวจสิทธิ์จริงต้องทำที่ Backend เท่านั้น (Phase 2) */
+  /** อีเมลผู้ดูแลระบบหลัก — การตรวจสิทธิ์จริงทำที่ Backend เท่านั้น */
   PRIMARY_ADMIN: 'pongka@kku.ac.th',
 
   /** ค่าเริ่มต้นการอนุญาตเข้าเล่น: all | kku | allowlist */
@@ -32,7 +32,7 @@ export const CONFIG = {
   DEMO_STORAGE_KEY: 'hrsg.demo.v1',
   DEMO_SESSION_KEY: 'hrsg.demo.session.v1',
 
-  /** ตั้งค่า Appwrite ใน Phase 2 (Endpoint และ Project ID เปิดเผยได้ ไม่ใช่ secret) */
+  /** ตั้งค่า Appwrite (Endpoint และ Project ID เปิดเผยได้ ไม่ใช่ secret) */
   APPWRITE: {
     endpoint: 'https://sgp.cloud.appwrite.io/v1',
     projectId: '6b18192ed4df28375534',

@@ -74,10 +74,13 @@ export default async function ({ req, res, log, error }) {
       throw httpError(400, 'VALIDATION', 'จำนวนลูกบอลต้องอยู่ระหว่าง 1 - 1,000 ลูก');
     }
 
-    /* ห้ามสร้างรอบใหม่ขณะที่ยังมีรอบเปิดอยู่และเหลือรางวัล */
-    const activeRes = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('status', 'ACTIVE'), sdk.Query.limit(1)]);
-    const active = (activeRes.rows || [])[0];
-    if (active && active.awardedPrizes < active.totalPrizes) {
+    /* ห้ามสร้างรอบใหม่ขณะที่ยังมีรอบเปิดอยู่/หยุดชั่วคราวและเหลือรางวัล */
+    const activeRes = await tdb.listRows(DB, 'rounds', [
+      sdk.Query.equal('status', ['ACTIVE', 'PAUSED']),
+      sdk.Query.limit(10)
+    ]);
+    const active = (activeRes.rows || []).find((r) => Number(r.awardedPrizes) < Number(r.totalPrizes));
+    if (active) {
       throw httpError(409, 'ROUND_LOCKED', `ยังมีรอบ "${active.name}" ที่เปิดอยู่และเหลือรางวัล ${active.totalPrizes - active.awardedPrizes} ชิ้น จึงยังเริ่มรอบใหม่ไม่ได้`);
     }
 

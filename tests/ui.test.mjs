@@ -48,6 +48,8 @@ test('initials ใช้อักษรแรกของสองคำแร�
 test('statusPill แสดงป้ายสถานะและคลาสที่ถูกต้อง', () => {
   assert.match(statusPill('ACTIVE'), /pill--active/);
   assert.match(statusPill('ACTIVE'), /กำลังเปิด/);
+  assert.match(statusPill('PAUSED'), /pill--paused/);
+  assert.match(statusPill('PAUSED'), /หยุดชั่วคราว/);
   assert.match(statusPill('PRIZES_EXHAUSTED'), /pill--exhausted/);
   assert.match(statusPill('DRAFT'), new RegExp(STATUS_LABEL.DRAFT));
 });
