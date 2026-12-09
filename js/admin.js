@@ -1440,7 +1440,9 @@ function resizeImage(file, maxSize = 520) {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/webp', 0.85));
+        let dataUrl = '';
+        try { dataUrl = canvas.toDataURL('image/webp', 0.85); } catch { dataUrl = canvas.toDataURL('image/png'); }
+        resolve(dataUrl);
       };
       img.src = reader.result;
     };
