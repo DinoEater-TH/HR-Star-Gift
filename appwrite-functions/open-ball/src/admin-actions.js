@@ -217,7 +217,16 @@ export default async function ({ req, res, log, error }) {
       const qty = Number(body.quantity);
       if (!Number.isInteger(qty) || qty < 1) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป');
       const description = String(body.description || '').trim() || null;
-      const imageUrl = String(body.imageUrl || '').trim() || null;
+      const imageRaw = String(body.imageUrl || '').trim();
+      /* ตรวจสอบรูปภาพของรางวัล: อนุญาต URL http(s) / path ภายในระบบ (assets/...) / ว่าง */
+      if (imageRaw) {
+        const badScheme = /^[a-z][a-z0-9+.-]*:/i.test(imageRaw) && !/^https?:\/\//i.test(imageRaw);
+        const tooLong = imageRaw.length > 2048;
+        if (badScheme || tooLong) {
+          throw httpError(400, 'VALIDATION', 'รูปภาพของรางวัลต้องเป็นลิงก์รูปภาพที่ถูกต้อง (http/https) หรือไฟล์รูปภาพในระบบเท่านั้น');
+        }
+      }
+      const imageUrl = imageRaw || null;
 
       let saved;
       if (body.id) {

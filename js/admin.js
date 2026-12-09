@@ -1022,13 +1022,16 @@ function openPrizeForm(round, prize = null) {
     const title = m.modal.querySelector('#pf-title').value.trim();
     const quantity = Number(qtyInput.value);
     const description = m.modal.querySelector('#pf-desc').value.trim();
+    const image = String(imageUrl || '').trim();
     if (title.length < 2) { showPrizeError('กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร'); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { showPrizeError('จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป'); return; }
+    const okImageRef = /^https?:/i.test(image) || image.startsWith('assets/') || image.startsWith('/');
+    if (image && !okImageRef) { showPrizeError('กรุณากรอกลิงก์รูปภาพของรางวัลที่ถูกต้อง (เริ่มด้วย http:// หรือ https:// หรือ assets/)'); return; }
 
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังบันทึก…';
     try {
-      await Data.savePrize({ id: prize?.id || null, roundId: round.id, title, description, imageUrl, quantity });
+      await Data.savePrize({ id: prize?.id || null, roundId: round.id, title, description, imageUrl: image || null, quantity });
       toast(isEdit ? 'บันทึกการแก้ไขรางวัลแล้ว' : 'เพิ่มของรางวัลแล้ว', 'success');
       m.close();
       route();
