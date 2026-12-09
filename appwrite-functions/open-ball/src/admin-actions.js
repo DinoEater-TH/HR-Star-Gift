@@ -220,10 +220,10 @@ export default async function ({ req, res, log, error }) {
       const imageRaw = String(body.imageUrl || '').trim();
       /* ตรวจสอบรูปภาพของรางวัล: อนุญาต URL http(s) / path ภายในระบบ (assets/...) / ว่าง */
       if (imageRaw) {
-        const badScheme = /^[a-z][a-z0-9+.-]*:/i.test(imageRaw) && !/^https?:\/\//i.test(imageRaw);
-        const tooLong = imageRaw.length > 2048;
+        const badScheme = /^[a-z][a-z0-9+.-]*:/i.test(imageRaw) && !/^(https?|data):/i.test(imageRaw);
+        const tooLong = !imageRaw.startsWith('data:') && imageRaw.length > 2048;
         if (badScheme || tooLong) {
-          throw httpError(400, 'VALIDATION', 'รูปภาพของรางวัลต้องเป็นลิงก์รูปภาพที่ถูกต้อง (http/https) หรือไฟล์รูปภาพในระบบเท่านั้น');
+          throw httpError(400, 'VALIDATION', 'รูปภาพของรางวัลต้องเป็นลิงก์รูปภาพที่ถูกต้อง (http/https/data) หรือไฟล์รูปภาพในระบบเท่านั้น');
         }
       }
       const imageUrl = imageRaw || null;

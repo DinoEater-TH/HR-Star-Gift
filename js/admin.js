@@ -1025,7 +1025,7 @@ function openPrizeForm(round, prize = null) {
     const image = String(imageUrl || '').trim();
     if (title.length < 2) { showPrizeError('กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร'); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { showPrizeError('จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป'); return; }
-    const okImageRef = /^https?:/i.test(image) || image.startsWith('assets/') || image.startsWith('/');
+    const okImageRef = /^https?:/i.test(image) || image.startsWith('data:image/') || image.startsWith('assets/') || image.startsWith('/');
     if (image && !okImageRef) { showPrizeError('กรุณากรอกลิงก์รูปภาพของรางวัลที่ถูกต้อง (เริ่มด้วย http:// หรือ https:// หรือ assets/)'); return; }
 
     btn.disabled = true;
