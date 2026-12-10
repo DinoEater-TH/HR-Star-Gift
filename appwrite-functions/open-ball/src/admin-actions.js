@@ -43,13 +43,46 @@ async function requireAdmin(req, tdb) {
     me = await new sdk.Account(uc).get();
   }
   const email = String(me.email || '').toLowerCase();
+  let adminRow = null;
   let isAdmin = email === PRIMARY_ADMIN;
   if (!isAdmin) {
     const res = await tdb.listRows(DB, 'admins', [sdk.Query.equal('email', email), sdk.Query.limit(1)]);
-    isAdmin = (res.rows || []).length > 0;
+    adminRow = (res.rows || [])[0] || null;
+    isAdmin = !!adminRow;
   }
   if (!isAdmin) throw httpError(403, 'FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
-  return { me, email };
+  const isPrimary = email === PRIMARY_ADMIN || !!adminRow?.isPrimary;
+  return { me, email, isPrimary };
+}
+
+/* การตั้งค่าหลัก (โหมดอนุญาต, รายชื่ออนุญาต) และการเพิ่ม/ถอดผู้ดูแล
+   ทำได้เฉพาะผู้ดูแลหลักเท่านั้น — ตรวจที่เซิร์ฟเวอร์ทุกครั้ง */
+function requirePrimary(isPrimary) {
+  if (!isPrimary) {
+    throw httpError(403, 'PRIMARY_ONLY', 'เฉพาะผู้ดูแลหลัก (pongka@kku.ac.th) เท่านั้นที่ทำรายการนี้ได้');
+  }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const normalizeEmail = (v) => String(v || '').trim().toLowerCase();
+
+function parseDate(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? NaN : d;
+}
+/* ตรวจช่วงเวลาของรอบ: ต้องเป็นวันที่ถูกต้อง และถ้ามีทั้งคู่ endsAt ต้องอยู่หลัง startsAt */
+function validateWindow(startsAt, endsAt, { futureStart = false } = {}) {
+  const s = parseDate(startsAt);
+  const e = parseDate(endsAt);
+  if (Number.isNaN(s)) throw httpError(400, 'VALIDATION', 'วันเวลาเริ่มไม่ถูกต้อง');
+  if (Number.isNaN(e)) throw httpError(400, 'VALIDATION', 'วันเวลาสิ้นสุดไม่ถูกต้อง');
+  if (s && e && e.getTime() <= s.getTime()) {
+    throw httpError(400, 'VALIDATION', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มกิจกรรม');
+  }
+  if (futureStart && s && s.getTime() < Date.now() - 60 * 1000) {
+    throw httpError(400, 'VALIDATION', 'เวลาเริ่มกิจกรรมต้องเป็นเวลาในอนาคต');
+  }
 }
 
 async function listAll(tdb, tableId, queries = [], pageSize = 500) {
@@ -122,7 +155,7 @@ const mapWinner = (w) => ({
 export default async function ({ req, res, log, error }) {
   try {
     const tdb = serverTables(req);
-    const { email } = await requireAdmin(req, tdb);
+    const { email, isPrimary } = await requireAdmin(req, tdb);
     const body = req.bodyJson || {};
     const action = String(body.action || '');
 
@@ -192,8 +225,13 @@ export default async function ({ req, res, log, error }) {
         if (balls < totalPrizes) throw httpError(400, 'VALIDATION', `จำนวนลูกบอล (${balls}) ต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด (${totalPrizes})`);
         data.totalBalls = balls;
       }
-      if (patch.startsAt !== undefined) data.startsAt = patch.startsAt || null;
-      if (patch.endsAt !== undefined) data.endsAt = patch.endsAt || null;
+      if (patch.startsAt !== undefined || patch.endsAt !== undefined) {
+        const nextStart = patch.startsAt !== undefined ? (patch.startsAt || null) : (round.startsAt || null);
+        const nextEnd = patch.endsAt !== undefined ? (patch.endsAt || null) : (round.endsAt || null);
+        validateWindow(nextStart, nextEnd);
+        if (patch.startsAt !== undefined) data.startsAt = nextStart;
+        if (patch.endsAt !== undefined) data.endsAt = nextEnd;
+      }
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, data);
       await audit(tdb, email, 'ROUND_UPDATED', `แก้ไขข้อมูลรอบ "${updated.name}"`);
       return res.json({ ok: true, data: mapRound(updated) });
@@ -204,15 +242,23 @@ export default async function ({ req, res, log, error }) {
       if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'ลบได้เฉพาะรอบฉบับร่างที่ยังไม่เริ่มเกม');
       const plays = await listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)]);
       if (plays.length) throw httpError(409, 'ROUND_LOCKED', 'รอบนี้มีประวัติการเล่นแล้ว จึงลบไม่ได้');
-      for (const p of await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)])) await tdb.deleteRow(DB, 'prizes', p.$id);
+      for (const p of await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)])) {
+        await deletePrizeImageFile(req, p.imageUrl);
+        await tdb.deleteRow(DB, 'prizes', p.$id);
+      }
       for (const b of await listAll(tdb, 'balls', [sdk.Query.equal('roundId', round.$id)])) await tdb.deleteRow(DB, 'balls', b.$id);
       await tdb.deleteRow(DB, 'rounds', round.$id);
       await audit(tdb, email, 'ROUND_DELETED', `ลบรอบฉบับร่าง "${round.name}"`);
       return res.json({ ok: true, data: true });
     }
 
+    /* ปิดรอบถาวร: ทำได้เมื่อแจกของรางวัลครบแล้วเท่านั้น (ยกเลิกกลางคันใช้ cancelRound) */
     if (action === 'completeRound') {
       const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status === 'COMPLETED') throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ปิดไปแล้ว');
+      if (round.status !== 'PRIZES_EXHAUSTED') {
+        throw httpError(409, 'ROUND_LOCKED', 'ปิดรอบได้เมื่อรางวัลถูกแจกครบแล้วเท่านั้น — ถ้าต้องการหยุดกลางคันให้ใช้ “ยกเลิกกิจกรรม”');
+      }
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
       await audit(tdb, email, 'ROUND_COMPLETED', `ปิดรอบ "${updated.name}"`);
       return res.json({ ok: true, data: mapRound(updated) });
@@ -242,6 +288,9 @@ export default async function ({ req, res, log, error }) {
     /* ยกเลิกกิจกรรม: ปิดรอบทันทีโดยเก็บประวัติ/ผู้โชคดีเดิมไว้ */
     if (action === 'cancelRound') {
       const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status === 'DRAFT') {
+        throw httpError(409, 'ROUND_LOCKED', 'รอบฉบับร่างที่ยังไม่เริ่มเกมไม่ต้องยกเลิก — ให้ลบรอบแทน');
+      }
       if (round.status === 'COMPLETED') throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ปิดหรือถูกยกเลิกไปแล้ว');
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
       await audit(tdb, email, 'ROUND_CANCELLED', `ยกเลิกกิจกรรมรอบ "${updated.name}"`);
@@ -260,9 +309,14 @@ export default async function ({ req, res, log, error }) {
       if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'เพิ่ม/แก้ไขรางวัลได้เฉพาะรอบฉบับร่าง (DRAFT) เท่านั้น');
       const title = String(body.title || '').trim();
       if (title.length < 2) throw httpError(400, 'VALIDATION', 'กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร');
+      if (title.length > 120) throw httpError(400, 'VALIDATION', 'ชื่อรางวัลยาวเกินไป (สูงสุด 120 ตัวอักษร)');
       const qty = Number(body.quantity);
       if (!Number.isInteger(qty) || qty < 1) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป');
+      if (qty > 1000) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต่อรายการต้องไม่เกิน 1,000 ชิ้น');
       const description = String(body.description || '').trim() || null;
+      if (description && description.length > 500) {
+        throw httpError(400, 'VALIDATION', 'รายละเอียดรางวัลยาวเกินไป (สูงสุด 500 ตัวอักษร)');
+      }
       const imageRaw = String(body.imageUrl || '').trim();
       /* รองรับเฉพาะลิงก์ https/http (รูปที่อัปโหลดขึ้น Storage หรือรูปตัวอย่างแบบ absolute) */
       if (imageRaw) {
@@ -275,11 +329,25 @@ export default async function ({ req, res, log, error }) {
       }
       const imageUrl = imageRaw || null;
 
+      /* รวมจำนวนรางวัลทั้งหมดในรอบ (หลังบันทึก) ต้องไม่เกินจำนวนลูกบอล */
+      const siblings = await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)]);
+      const otherTotal = siblings
+        .filter((p) => p.$id !== body.id)
+        .reduce((s, p) => s + (Number(p.quantity) || 0), 0);
+      const grandTotal = otherTotal + qty;
+      if (grandTotal > Number(round.totalBalls)) {
+        throw httpError(
+          400, 'VALIDATION',
+          `รางวัลรวม ${grandTotal} ชิ้น เกินจำนวนลูกบอล ${round.totalBalls} ลูก — กรุณาลดจำนวนรางวัลหรือเพิ่มลูกบอลก่อน`
+        );
+      }
+
       let saved;
       if (body.id) {
         let prize;
         try { prize = await tdb.getRow(DB, 'prizes', body.id); }
         catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบของรางวัล'); }
+        if (prize.roundId !== round.$id) throw httpError(400, 'VALIDATION', 'ของรางวัลนี้ไม่ได้อยู่ในรอบที่ระบุ');
         if (prize.awarded > qty) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องไม่น้อยกว่าจำนวนที่แจกไปแล้ว');
         saved = await tdb.updateRow(DB, 'prizes', prize.$id, { title, description, imageUrl, quantity: qty });
         if (prize.imageUrl && prize.imageUrl !== imageUrl) {
@@ -359,18 +427,24 @@ export default async function ({ req, res, log, error }) {
         ok: true,
         data: {
           ...settings,
+          isPrimary,
+          you: { email, isPrimary },
           admins: admins.map((a) => ({ id: a.$id, email: a.email, name: a.name || '', isPrimary: !!a.isPrimary }))
         }
       });
     }
 
     if (action === 'updateSettings') {
+      requirePrimary(isPrimary);
       const mode = String(body.accessMode || '');
       if (!['all', 'kku', 'allowlist'].includes(mode)) throw httpError(400, 'VALIDATION', 'โหมดสิทธิ์ไม่ถูกต้อง');
       let allowlist = [];
       if (Array.isArray(body.allowlist)) allowlist = body.allowlist;
       else if (typeof body.allowlist === 'string') allowlist = body.allowlist.split(/[\n,]+/);
-      allowlist = [...new Set(allowlist.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes('@')))];
+      allowlist = [...new Set(allowlist.map((e) => String(e).trim().toLowerCase()).filter(Boolean))];
+      if (allowlist.length > 1000) throw httpError(400, 'VALIDATION', 'รายชื่ออีเมลอนุญาตมากเกินไป (สูงสุด 1,000 รายการ)');
+      const badEmail = allowlist.find((e) => !EMAIL_RE.test(e) || e.length > 255);
+      if (badEmail) throw httpError(400, 'VALIDATION', `อีเมลไม่ถูกต้อง: ${badEmail}`);
       const data = { accessMode: mode, allowlist, updatedAt: new Date().toISOString() };
       let saved;
       if (typeof tdb.upsertRow === 'function') saved = await tdb.upsertRow(DB, 'system_settings', 'main', data);
@@ -380,6 +454,44 @@ export default async function ({ req, res, log, error }) {
       }
       await audit(tdb, email, 'SETTINGS_UPDATED', `เปลี่ยนโหมดสิทธิ์เข้าเล่นเป็น ${mode}`);
       return res.json({ ok: true, data: { accessMode: saved.accessMode, allowlist: saved.allowlist || [] } });
+    }
+
+    if (action === 'addAdmin') {
+      requirePrimary(isPrimary);
+      const newEmail = normalizeEmail(body.email);
+      if (!newEmail || newEmail.length > 255 || !EMAIL_RE.test(newEmail)) {
+        throw httpError(400, 'VALIDATION', 'กรุณากรอกอีเมลผู้ดูแลให้ถูกต้อง');
+      }
+      if (newEmail === PRIMARY_ADMIN) throw httpError(409, 'ALREADY_ADMIN', 'อีเมลนี้เป็นผู้ดูแลหลักของระบบอยู่แล้ว');
+      const exists = await tdb.listRows(DB, 'admins', [sdk.Query.equal('email', newEmail), sdk.Query.limit(1)]);
+      if ((exists.rows || []).length) throw httpError(409, 'ALREADY_ADMIN', 'อีเมลนี้เป็นผู้ดูแลระบบอยู่แล้ว');
+      const name = String(body.name || '').trim().slice(0, 255) || null;
+      const row = await tdb.createRow(DB, 'admins', sdk.ID.unique(), { email: newEmail, name, isPrimary: false });
+      await audit(tdb, email, 'ADMIN_ADDED', `เพิ่มผู้ดูแลระบบ ${newEmail}`);
+      return res.json({ ok: true, data: { id: row.$id, email: row.email, name: row.name || '', isPrimary: false } });
+    }
+
+    if (action === 'removeAdmin') {
+      requirePrimary(isPrimary);
+      const adminId = String(body.adminId || '').trim();
+      const targetEmail = normalizeEmail(body.email);
+      let row = null;
+      if (adminId) {
+        try { row = await tdb.getRow(DB, 'admins', adminId); }
+        catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบผู้ดูแลรายนี้'); }
+      } else if (targetEmail) {
+        const res = await tdb.listRows(DB, 'admins', [sdk.Query.equal('email', targetEmail), sdk.Query.limit(1)]);
+        row = (res.rows || [])[0] || null;
+      }
+      if (!row) throw httpError(404, 'NOT_FOUND', 'ไม่พบผู้ดูแลรายนี้');
+      const rowEmail = normalizeEmail(row.email);
+      if (row.isPrimary || rowEmail === PRIMARY_ADMIN) {
+        throw httpError(409, 'PROTECTED_ADMIN', 'ถอดผู้ดูแลหลักออกจากระบบไม่ได้');
+      }
+      if (rowEmail === email) throw httpError(409, 'PROTECTED_ADMIN', 'ถอดตัวเองออกจากรายชื่อผู้ดูแลไม่ได้');
+      await tdb.deleteRow(DB, 'admins', row.$id);
+      await audit(tdb, email, 'ADMIN_REMOVED', `ถอดผู้ดูแลระบบ ${rowEmail}`);
+      return res.json({ ok: true, data: true });
     }
 
     if (action === 'getOverview') {

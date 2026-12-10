@@ -57,7 +57,10 @@ export function friendlyError(err, fallback = 'เกิดข้อผิดพ
     ROUND_PAUSED: err?.message || 'กิจกรรมถูกหยุดชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง',
     NO_ACTIVE_ROUND: 'ยังไม่มีรอบกิจกรรมที่เปิดอยู่',
     PRIZES_EXHAUSTED: 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว',
-    ROUND_LOCKED: err?.message || 'ไม่สามารถทำรายการนี้ได้ในสถานะปัจจุบัน'
+    ROUND_LOCKED: err?.message || 'ไม่สามารถทำรายการนี้ได้ในสถานะปัจจุบัน',
+    PRIMARY_ONLY: err?.message || 'เฉพาะผู้ดูแลหลักเท่านั้นที่ทำรายการนี้ได้',
+    PROTECTED_ADMIN: err?.message || 'ไม่สามารถถอดผู้ดูแลหลักออกจากระบบได้',
+    ALREADY_ADMIN: err?.message || 'อีเมลนี้เป็นผู้ดูแลระบบอยู่แล้ว'
   };
   return map[err?.code] || err?.message || fallback;
 }

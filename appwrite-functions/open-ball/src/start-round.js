@@ -90,6 +90,14 @@ export default async function ({ req, res, log, error }) {
     catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบรอบกิจกรรม'); }
     if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'เริ่มเกมได้เฉพาะรอบที่เป็นฉบับร่าง (DRAFT) เท่านั้น');
 
+    /* กันเริ่มรอบที่ช่วงเวลาสิ้นสุดผ่านไปแล้ว */
+    if (round.endsAt) {
+      const endsAt = new Date(round.endsAt);
+      if (!Number.isNaN(endsAt.getTime()) && endsAt.getTime() <= Date.now()) {
+        throw httpError(400, 'VALIDATION', 'เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว กรุณาแก้ไขช่วงเวลาให้เป็นอนาคตก่อนเริ่มเกม');
+      }
+    }
+
     /* ห้ามมีรอบ ACTIVE/PAUSED อื่นที่ยังเหลือรางวัล */
     const activeRes = await tdb.listRows(DB, 'rounds', [
       sdk.Query.equal('status', ['ACTIVE', 'PAUSED']),

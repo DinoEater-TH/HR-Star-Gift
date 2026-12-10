@@ -221,6 +221,14 @@ export const AppwriteBackend = {
     return adminAction({ action: 'updateSettings', ...patch });
   },
 
+  async addAdmin({ email, name = '' }) {
+    return adminAction({ action: 'addAdmin', email, name });
+  },
+
+  async removeAdmin(adminId) {
+    return adminAction({ action: 'removeAdmin', adminId });
+  },
+
   async getAuditLogs(limit = 100) {
     return adminAction({ action: 'listAuditLogs', limit });
   },

@@ -400,6 +400,12 @@ function getSessionSync() {
   return { user: clone(user), isAdmin };
 }
 
+function isPrimaryAdmin(state, email) {
+  const lower = String(email || '').toLowerCase();
+  if (CONFIG.PRIMARY_ADMIN && String(CONFIG.PRIMARY_ADMIN).toLowerCase() === lower) return true;
+  return (state.admins || []).some((a) => String(a.email).toLowerCase() === lower && a.isPrimary);
+}
+
 function hasAccess(state, email) {
   const lower = String(email).toLowerCase();
   // ผู้ดูแลระบบต้องเข้าได้เสมอ แม้ตั้งค่า allowlist ผิดพลาด เพื่อไม่ให้ล็อกตัวเองออกจากระบบ
@@ -737,6 +743,15 @@ export const DemoBackend = {
 
     const title = String(name || '').trim();
     if (title.length < 3) throw error('VALIDATION', 'กรุณากรอกชื่อรอบกิจกรรมอย่างน้อย 3 ตัวอักษร');
+    if (title.length > 255) throw error('VALIDATION', 'ชื่อรอบยาวเกินไป (สูงสุด 255 ตัวอักษร)');
+    const desc = String(description || '').trim();
+    if (desc.length > 2000) throw error('VALIDATION', 'รายละเอียดรอบยาวเกินไป (สูงสุด 2,000 ตัวอักษร)');
+    const start = startsAt ? new Date(startsAt) : null;
+    const end = endsAt ? new Date(endsAt) : null;
+    if (start && Number.isNaN(start.getTime())) throw error('VALIDATION', 'วันเวลาเริ่มไม่ถูกต้อง');
+    if (end && Number.isNaN(end.getTime())) throw error('VALIDATION', 'วันเวลาสิ้นสุดไม่ถูกต้อง');
+    if (start && start.getTime() < Date.now() - 60 * 1000) throw error('VALIDATION', 'เวลาเริ่มกิจกรรมต้องเป็นเวลาในอนาคต');
+    if (start && end && end.getTime() <= start.getTime()) throw error('VALIDATION', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มกิจกรรม');
     const balls = Number(ballCount);
     if (!Number.isInteger(balls) || balls < CONFIG.MIN_BALLS || balls > CONFIG.MAX_BALLS) {
       throw error('VALIDATION', `จำนวนลูกบอลต้องอยู่ระหว่าง ${CONFIG.MIN_BALLS} - ${CONFIG.MAX_BALLS} ลูก`);
@@ -795,7 +810,11 @@ export const DemoBackend = {
       if (title.length < 3) throw error('VALIDATION', 'ชื่อรอบต้องมีอย่างน้อย 3 ตัวอักษร');
       round.name = title;
     }
-    if (patch.description !== undefined) round.description = String(patch.description || '').trim();
+    if (patch.description !== undefined) {
+      const desc = String(patch.description || '').trim();
+      if (desc.length > 2000) throw error('VALIDATION', 'รายละเอียดรอบยาวเกินไป (สูงสุด 2,000 ตัวอักษร)');
+      round.description = desc;
+    }
     if (patch.ballCount !== undefined) {
       const balls = Number(patch.ballCount);
       if (!Number.isInteger(balls) || balls < CONFIG.MIN_BALLS || balls > CONFIG.MAX_BALLS) {
@@ -809,8 +828,17 @@ export const DemoBackend = {
       }
       round.totalBalls = balls;
     }
-    if (patch.startsAt !== undefined) round.startsAt = patch.startsAt || null;
-    if (patch.endsAt !== undefined) round.endsAt = patch.endsAt || null;
+    if (patch.startsAt !== undefined || patch.endsAt !== undefined) {
+      const nextStart = patch.startsAt !== undefined ? (patch.startsAt || null) : (round.startsAt || null);
+      const nextEnd = patch.endsAt !== undefined ? (patch.endsAt || null) : (round.endsAt || null);
+      const s = nextStart ? new Date(nextStart) : null;
+      const e = nextEnd ? new Date(nextEnd) : null;
+      if (s && Number.isNaN(s.getTime())) throw error('VALIDATION', 'วันเวลาเริ่มไม่ถูกต้อง');
+      if (e && Number.isNaN(e.getTime())) throw error('VALIDATION', 'วันเวลาสิ้นสุดไม่ถูกต้อง');
+      if (s && e && e.getTime() <= s.getTime()) throw error('VALIDATION', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มกิจกรรม');
+      if (patch.startsAt !== undefined) round.startsAt = nextStart;
+      if (patch.endsAt !== undefined) round.endsAt = nextEnd;
+    }
     round.updatedAt = nowISO();
     audit(state, 'ROUND_UPDATED', `แก้ไขข้อมูลรอบ "${round.name}"`);
     writeState(state, { type: 'round-updated', detail: { roundId } });
@@ -867,8 +895,21 @@ export const DemoBackend = {
 
     const name = String(title || '').trim();
     if (name.length < 2) throw error('VALIDATION', 'กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร');
+    if (name.length > 120) throw error('VALIDATION', 'ชื่อรางวัลยาวเกินไป (สูงสุด 120 ตัวอักษร)');
+    const desc = String(description || '').trim();
+    if (desc.length > 500) throw error('VALIDATION', 'รายละเอียดรางวัลยาวเกินไป (สูงสุด 500 ตัวอักษร)');
     const qty = Number(quantity);
     if (!Number.isInteger(qty) || qty < 1) throw error('VALIDATION', 'จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป');
+    if (qty > 1000) throw error('VALIDATION', 'จำนวนรางวัลต่อรายการต้องไม่เกิน 1,000 ชิ้น');
+    const otherTotal = state.prizes
+      .filter((p) => p.roundId === roundId && p.id !== id)
+      .reduce((s, p) => s + Number(p.quantity || 0), 0);
+    if (otherTotal + qty > Number(round.totalBalls)) {
+      throw error(
+        'VALIDATION',
+        `รางวัลรวม ${otherTotal + qty} ชิ้น เกินจำนวนลูกบอล ${round.totalBalls} ลูก — กรุณาลดจำนวนรางวัลหรือเพิ่มลูกบอลก่อน`
+      );
+    }
 
     if (id) {
       const prize = state.prizes.find((p) => p.id === id && p.roundId === roundId);
@@ -929,6 +970,12 @@ export const DemoBackend = {
     if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
     if (round.status !== 'DRAFT' && round.status !== 'READY') {
       throw error('ROUND_LOCKED', 'รอบนี้เริ่มเกมไปแล้ว');
+    }
+    if (round.endsAt) {
+      const endsAt = new Date(round.endsAt);
+      if (!Number.isNaN(endsAt.getTime()) && endsAt.getTime() <= Date.now()) {
+        throw error('VALIDATION', 'เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว กรุณาแก้ไขช่วงเวลาให้เป็นอนาคตก่อนเริ่มเกม');
+      }
     }
 
     // ต้องมีรอบที่เปิดอยู่ได้ทีละรอบเท่านั้น
@@ -1027,6 +1074,7 @@ export const DemoBackend = {
     const state = readState();
     const round = state.rounds.find((r) => r.id === roundId);
     if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status === 'DRAFT') throw error('ROUND_LOCKED', 'รอบฉบับร่างที่ยังไม่เริ่มเกมไม่ต้องยกเลิก — ให้ลบรอบแทน');
     if (round.status === 'COMPLETED') throw error('ROUND_LOCKED', 'รอบนี้ปิดหรือถูกยกเลิกไปแล้ว');
     round.status = 'COMPLETED';
     round.completedAt = nowISO();
@@ -1077,7 +1125,13 @@ export const DemoBackend = {
     const session = getSessionSync();
     if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
     const state = readState();
-    return clone({ ...state.settings, admins: state.admins });
+    const primary = isPrimaryAdmin(state, session.user.email);
+    return clone({
+      ...state.settings,
+      isPrimary: primary,
+      you: { email: session.user.email, isPrimary: primary },
+      admins: state.admins
+    });
   },
 
   async updateSettings(patch) {
@@ -1085,6 +1139,9 @@ export const DemoBackend = {
     const session = getSessionSync();
     if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
     const state = readState();
+    if (!isPrimaryAdmin(state, session.user.email)) {
+      throw error('PRIMARY_ONLY', 'เฉพาะผู้ดูแลหลัก (pongka@kku.ac.th) เท่านั้นที่ทำรายการนี้ได้');
+    }
     if (patch.accessMode !== undefined) {
       if (!['all', 'kku', 'allowlist'].includes(patch.accessMode)) throw error('VALIDATION', 'รูปแบบการอนุญาตไม่ถูกต้อง');
       state.settings.accessMode = patch.accessMode;
@@ -1094,6 +1151,7 @@ export const DemoBackend = {
         .split(/[\s,;]+/)
         .map((e) => e.trim().toLowerCase())
         .filter(Boolean);
+      if (emails.length > 1000) throw error('VALIDATION', 'รายชื่ออีเมลอนุญาตมากเกินไป (สูงสุด 1,000 รายการ)');
       for (const email of emails) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw error('VALIDATION', `อีเมลไม่ถูกต้อง: ${email}`);
       }
@@ -1103,6 +1161,57 @@ export const DemoBackend = {
     audit(state, 'SETTINGS_UPDATED', 'แก้ไขการตั้งค่าการเข้าเล่น');
     writeState(state, { type: 'settings-updated', detail: {} });
     return clone(state.settings);
+  },
+
+  async addAdmin({ email, name = '' }) {
+    await delay(220);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    if (!isPrimaryAdmin(state, session.user.email)) {
+      throw error('PRIMARY_ONLY', 'เฉพาะผู้ดูแลหลัก (pongka@kku.ac.th) เท่านั้นที่เพิ่มผู้ดูแลได้');
+    }
+    const target = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) throw error('VALIDATION', 'กรุณากรอกอีเมลผู้ดูแลให้ถูกต้อง');
+    if (target === String(CONFIG.PRIMARY_ADMIN || '').toLowerCase()) {
+      throw error('ALREADY_ADMIN', 'อีเมลนี้เป็นผู้ดูแลหลักของระบบอยู่แล้ว');
+    }
+    if (state.admins.some((a) => String(a.email).toLowerCase() === target)) {
+      throw error('ALREADY_ADMIN', 'อีเมลนี้เป็นผู้ดูแลระบบอยู่แล้ว');
+    }
+    const row = {
+      id: uid('adm'),
+      email: target,
+      name: String(name || '').trim().slice(0, 255),
+      isPrimary: false,
+      createdAt: nowISO()
+    };
+    state.admins.push(row);
+    audit(state, 'ADMIN_ADDED', `เพิ่มผู้ดูแลระบบ ${target}`);
+    writeState(state, { type: 'settings-updated', detail: {} });
+    return clone(row);
+  },
+
+  async removeAdmin(adminId) {
+    await delay(200);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    if (!isPrimaryAdmin(state, session.user.email)) {
+      throw error('PRIMARY_ONLY', 'เฉพาะผู้ดูแลหลัก (pongka@kku.ac.th) เท่านั้นที่ถอดผู้ดูแลได้');
+    }
+    const row = state.admins.find((a) => a.id === adminId);
+    if (!row) throw error('NOT_FOUND', 'ไม่พบผู้ดูแลรายนี้');
+    if (row.isPrimary || String(row.email).toLowerCase() === String(CONFIG.PRIMARY_ADMIN || '').toLowerCase()) {
+      throw error('PROTECTED_ADMIN', 'ถอดผู้ดูแลหลักออกจากระบบไม่ได้');
+    }
+    if (String(row.email).toLowerCase() === String(session.user.email).toLowerCase()) {
+      throw error('PROTECTED_ADMIN', 'ถอดตัวเองออกจากรายชื่อผู้ดูแลไม่ได้');
+    }
+    state.admins = state.admins.filter((a) => a.id !== adminId);
+    audit(state, 'ADMIN_REMOVED', `ถอดผู้ดูแลระบบ ${row.email}`);
+    writeState(state, { type: 'settings-updated', detail: {} });
+    return true;
   },
 
   async getAuditLogs() {

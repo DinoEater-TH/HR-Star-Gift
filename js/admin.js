@@ -1,6 +1,6 @@
 /* ============================================================
    HR Star Gift — admin.js
-   คอนโซลผู้ดูแลระบบ (Phase 2 ใช้ข้อมูลจริงผ่าน Appwrite Functions)
+   คอนโซลผู้ดูแลระบบ (Phase 3 — validation, สิทธิ์ผู้ดูแลหลัก, ประวัติรอบ)
    - ทุกการเรียกข้อมูลจะถูกตรวจสิทธิ์ Admin ที่ชั้นข้อมูล (Backend จำลอง)
    - Phase 2 จะเปลี่ยนไปตรวจที่ Appwrite Functions จริง
    ============================================================ */
@@ -539,6 +539,12 @@ function openRoundForm(round = null) {
     if (!Number.isInteger(payload.ballCount) || payload.ballCount < 1 || payload.ballCount > 1000) {
       showErr('จำนวนลูกบอลต้องอยู่ระหว่าง 1 – 1,000 ลูก'); return;
     }
+    if (payload.startsAt && payload.endsAt && new Date(payload.endsAt) <= new Date(payload.startsAt)) {
+      showErr('เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มกิจกรรม'); return;
+    }
+    if (!isEdit && payload.startsAt && new Date(payload.startsAt) < new Date()) {
+      showErr('เวลาเริ่มกิจกรรมต้องเป็นเวลาในอนาคต'); return;
+    }
     if (isEdit && payload.ballCount < (round.totalPrizes || 0)) {
       showErr(`จำนวนลูกบอลต้องไม่น้อยกว่าจำนวนรางวัลทั้งหมด (${formatNumber(round.totalPrizes)} ชิ้น)`); return;
     }
@@ -770,6 +776,28 @@ async function openRoundDetail(roundId) {
               </div>
             </div>`).join('') : '<div class="admin-empty" style="border:0;padding:20px">ยังไม่มีรางวัลในรอบนี้</div>'}
         </div>
+        <div class="dh-row-title" style="display:flex;align-items:center;justify-content:space-between;margin:18px 0 8px">
+          <h4 style="font-family:var(--font-display);font-size:13.5px;margin:0;color:var(--ink-2)">ผู้ได้รับรางวัลในรอบนี้ (${formatNumber(winners.length)})</h4>
+          ${winners.length ? `<button type="button" class="btn btn-ghost btn-sm" data-act="export-round">${icon('download')} ดาวน์โหลด CSV</button>` : ''}
+        </div>
+        <div class="table-wrap" style="max-height:260px;overflow:auto">
+          <table class="data">
+            <thead><tr><th>#</th><th>ผู้ได้รับรางวัล</th><th>ของรางวัล</th><th class="num">ลูกบอล</th><th>เวลา</th></tr></thead>
+            <tbody>
+              ${winners.length ? winners.map((w, i) => `
+                <tr>
+                  <td class="num">${i + 1}</td>
+                  <td>
+                    <div style="font-weight:600;font-size:12.5px">${esc(w.userName)}</div>
+                    <div class="muted" style="font-size:11px">${esc(w.userEmail)}</div>
+                  </td>
+                  <td><span class="gold" style="font-weight:600;font-size:12.5px">${esc(w.prizeTitle)}</span></td>
+                  <td class="num">#${esc(String(w.ballNumber))}</td>
+                  <td style="font-size:11.5px;white-space:nowrap">${esc(formatDate(w.wonAt))}</td>
+                </tr>`).join('') : '<tr><td colspan="5"><div class="table-empty">รอบนี้ยังไม่มีผู้ได้รับรางวัล</div></td></tr>'}
+            </tbody>
+          </table>
+        </div>
         ${r.status === 'DRAFT' ? `
           <div class="form-note mt-16">${icon('lock')}<span>รอบนี้ยังเป็นฉบับร่าง — แก้ไขรางวัลและจำนวนลูกบอลได้ ก่อนกดเริ่มเกม</span></div>` : r.status === 'PAUSED' ? `
           <div class="form-note mt-16" style="border-color:rgba(255,190,90,.3);background:rgba(255,190,90,.08);color:#ffd9a3">${icon('pause')}<span>รอบนี้หยุดชั่วคราว — แก้ไขชื่อ รายละเอียด และช่วงเวลาได้ แต่จำนวนลูกบอลและรางวัลถูกล็อกไว้แล้ว</span></div>` : `
@@ -780,6 +808,10 @@ async function openRoundDetail(roundId) {
         <a class="btn btn-outline-gold" href="board.html" target="_blank" rel="noopener">${icon('tv')} กระดาน LIVE</a>`
     });
     m.modal.querySelector('[data-act="close"]').addEventListener('click', m.close);
+    m.modal.querySelector('[data-act="export-round"]')?.addEventListener('click', () => {
+      if (!winners.length) return;
+      exportWinnersCSV(winners.map((w) => ({ ...w, roundName: r.name })));
+    });
     m.modal.querySelector('[data-act="start"]')?.addEventListener('click', () => { m.close(); startRoundFlow(roundId); });
   } catch (err) {
     toast(friendlyError(err), 'error');
@@ -982,11 +1014,13 @@ function openPrizeForm(round, prize = null) {
 
   const updateTotal = () => {
     const q = Number(qtyInput.value) || 0;
+    const otherTotal = Math.max(0, Number(round.totalPrizes || 0) - (prize ? Number(prize.quantity || 0) : 0));
+    const grand = otherTotal + q;
     totalBox.className = 'validation-box ok';
-    totalBox.innerHTML = `รางวัลชิ้นนี้ <strong>${formatNumber(q)}</strong> ชิ้น — จะใช้ลูกบอล ${formatNumber(q)} ลูก`;
-    if (q > Number(round.totalBalls)) {
+    totalBox.innerHTML = `รางวัลชิ้นนี้ <strong>${formatNumber(q)}</strong> ชิ้น — รวมทุกรายการ <strong>${formatNumber(grand)}</strong> / ${formatNumber(round.totalBalls)} ลูก`;
+    if (grand > Number(round.totalBalls)) {
       totalBox.className = 'validation-box danger';
-      totalBox.innerHTML = `รางวัล ${formatNumber(q)} ชิ้น มากกว่าลูกบอล ${formatNumber(round.totalBalls)} ลูก`;
+      totalBox.innerHTML = `รางวัลรวม ${formatNumber(grand)} ชิ้น เกินลูกบอล ${formatNumber(round.totalBalls)} ลูก — กรุณาลดจำนวนหรือเพิ่มลูกบอล`;
     }
   };
   qtyInput.addEventListener('input', updateTotal);
@@ -1045,6 +1079,11 @@ function openPrizeForm(round, prize = null) {
     const image = String(imageUrl || '').trim();
     if (title.length < 2) { showPrizeError('กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร'); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { showPrizeError('จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป'); return; }
+    const otherTotal = Math.max(0, Number(round.totalPrizes || 0) - (prize ? Number(prize.quantity || 0) : 0));
+    if (otherTotal + quantity > Number(round.totalBalls)) {
+      showPrizeError(`รางวัลรวม ${formatNumber(otherTotal + quantity)} ชิ้น เกินจำนวนลูกบอล ${formatNumber(round.totalBalls)} ลูก — กรุณาลดจำนวนรางวัลหรือเพิ่มลูกบอลก่อน`);
+      return;
+    }
     const okImageRef = /^https?:\/\//i.test(image) || image.startsWith('data:image/');
     if (image && !okImageRef) { showPrizeError('กรุณาแนบรูปหรือใช้ลิงก์รูปภาพที่ขึ้นต้นด้วย http:// หรือ https://'); return; }
 
@@ -1299,6 +1338,32 @@ async function renderSettings(seq) {
   settingsData = settings;
   auditData = logs;
 
+  const canManage = !!settings.isPrimary;
+  const myEmail = String(session?.user?.email || settings.you?.email || '').toLowerCase();
+  const modeLabel = {
+    all: 'อนุญาตทุกบัญชี Google',
+    kku: 'เฉพาะบัญชี @kku.ac.th',
+    allowlist: 'เฉพาะอีเมลในรายการอนุญาต'
+  }[settings.accessMode] || settings.accessMode;
+  const adminRows = (settings.admins || []).map((a) => {
+    const rowEmail = String(a.email || '').toLowerCase();
+    const isPrimaryRow = !!a.isPrimary || rowEmail === 'pongka@kku.ac.th';
+    const canRemove = canManage && !isPrimaryRow && rowEmail !== myEmail;
+    return `
+      <div class="flex items-center gap-8" style="padding:9px 0;border-bottom:1px solid rgba(160,185,255,.07)">
+        <span class="admin-id-badge">${icon('shield')} ADMIN</span>
+        <div class="min-w-0" style="flex:1">
+          <div style="font-size:13px;color:var(--ink-2)">${esc(a.email)}</div>
+          ${a.name ? `<div class="muted" style="font-size:11px">${esc(a.name)}</div>` : ''}
+        </div>
+        ${isPrimaryRow
+          ? '<span class="muted" style="font-size:10.5px;white-space:nowrap">ผู้ดูแลหลัก</span>'
+          : canRemove
+            ? `<button type="button" class="btn btn-danger btn-sm btn-icon-only" data-remove-admin="${esc(a.id)}" data-email="${esc(a.email)}" title="ถอดผู้ดูแล" aria-label="ถอดผู้ดูแล">${icon('trash')}</button>`
+            : ''}
+      </div>`;
+  }).join('');
+
   viewEl.innerHTML = `
     <div class="admin-section-head">
       <div>
@@ -1308,6 +1373,7 @@ async function renderSettings(seq) {
     </div>
 
     <div class="settings-grid">
+      ${canManage ? `
       <div class="card settings-card">
         <h3>สิทธิ์การเข้าเล่น</h3>
         <p class="settings-desc">ค่าเริ่มต้นคืออนุญาตเฉพาะอีเมล @kku.ac.th — บัญชีผู้ดูแลระบบเข้าได้เสมอ</p>
@@ -1340,18 +1406,39 @@ async function renderSettings(seq) {
 
           <button type="submit" class="btn btn-primary mt-16" id="btn-save-settings">${icon('check')} บันทึกการตั้งค่า</button>
         </form>
-      </div>
+      </div>` : `
+      <div class="card settings-card">
+        <h3>สิทธิ์การเข้าเล่น</h3>
+        <p class="settings-desc">สถานะปัจจุบัน: <strong style="color:var(--gold)">${esc(modeLabel)}</strong></p>
+        ${settings.accessMode === 'allowlist' ? `
+          <div class="field mt-16">
+            <span class="field-label">รายชื่ออีเมลที่อนุญาต (${formatNumber((settings.allowlist || []).length)})</span>
+            <div class="form-note" style="max-height:180px;overflow:auto;white-space:pre-wrap">${esc((settings.allowlist || []).join('\n') || 'ยังไม่มีรายชื่อ')}</div>
+          </div>` : ''}
+        <div class="form-note mt-16">
+          ${icon('lock')}
+          <span>เฉพาะผู้ดูแลหลักเท่านั้นที่แก้ไขการตั้งค่าการเข้าเล่นและจัดการรายชื่อผู้ดูแลได้</span>
+        </div>
+      </div>`}
 
       <div style="display:grid;gap:18px">
         <div class="card settings-card">
           <h3>ผู้ดูแลระบบ</h3>
           <p class="settings-desc">สิทธิ์ Admin ถูกตรวจสอบจากระบบส่วนกลางทุกครั้งที่เรียกใช้ฟังก์ชัน</p>
-          ${(settings.admins || []).map((a) => `
-            <div class="flex items-center gap-8" style="padding:9px 0;border-bottom:1px solid rgba(160,185,255,.07)">
-              <span class="admin-id-badge">${icon('shield')} ADMIN</span>
-              <span style="font-size:13px;color:var(--ink-2)">${esc(a.email)}</span>
-              ${a.isPrimary ? '<span class="muted" style="font-size:10.5px;margin-left:auto">ผู้ดูแลหลัก</span>' : ''}
-            </div>`).join('')}
+          ${adminRows || '<div class="table-empty">ยังไม่มีรายชื่อผู้ดูแล</div>'}
+          ${canManage ? `
+            <form id="add-admin-form" class="mt-16">
+              <div class="field">
+                <label for="new-admin-email">เพิ่มผู้ดูแล (อีเมล Google)</label>
+                <input class="input" id="new-admin-email" type="email" placeholder="name@kku.ac.th" autocomplete="off" required>
+              </div>
+              <div class="field mt-8">
+                <label for="new-admin-name">ชื่อที่แสดง (ไม่บังคับ)</label>
+                <input class="input" id="new-admin-name" maxlength="255" placeholder="ชื่อ-นามสกุล" autocomplete="off">
+              </div>
+              <button type="submit" class="btn btn-primary btn-sm mt-8" id="btn-add-admin">${icon('plus')} เพิ่มผู้ดูแล</button>
+            </form>` : `
+            <div class="form-note mt-16">${icon('info')}<span>การเพิ่ม/ถอดผู้ดูแลทำได้เฉพาะผู้ดูแลหลักเท่านั้น</span></div>`}
         </div>
 
         <div class="card settings-card">
@@ -1379,14 +1466,14 @@ async function renderSettings(seq) {
     </div>`;
 
   const form = viewEl.querySelector('#settings-form');
-  form.addEventListener('change', (e) => {
+  form?.addEventListener('change', (e) => {
     if (e.target.name === 'accessMode') {
       const allowField = viewEl.querySelector('#allowlist-field');
       allowField.style.display = e.target.value === 'allowlist' ? '' : 'none';
     }
   });
 
-  form.addEventListener('submit', async (e) => {
+  form?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = viewEl.querySelector('#btn-save-settings');
     const mode = form.querySelector('input[name="accessMode"]:checked')?.value;
@@ -1402,6 +1489,48 @@ async function renderSettings(seq) {
       btn.innerHTML = `${icon('check')} บันทึกการตั้งค่า`;
       toast(friendlyError(err), 'error', 'บันทึกไม่สำเร็จ');
     }
+  });
+
+  viewEl.querySelector('#add-admin-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = viewEl.querySelector('#btn-add-admin');
+    const email = viewEl.querySelector('#new-admin-email').value.trim();
+    const name = viewEl.querySelector('#new-admin-name').value.trim();
+    if (!email) { toast('กรุณากรอกอีเมลผู้ดูแล', 'error'); return; }
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังเพิ่ม…';
+    try {
+      await Data.addAdmin({ email, name });
+      toast(`เพิ่มผู้ดูแล ${email} แล้ว`, 'success');
+      route();
+    } catch (err) {
+      btn.disabled = false;
+      btn.innerHTML = `${icon('plus')} เพิ่มผู้ดูแล`;
+      toast(friendlyError(err), 'error', 'เพิ่มผู้ดูแลไม่สำเร็จ');
+    }
+  });
+
+  viewEl.querySelectorAll('[data-remove-admin]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const adminId = btn.dataset.removeAdmin;
+      const email = btn.dataset.email || '';
+      const ok = await confirmDialog({
+        title: 'ถอดผู้ดูแล',
+        message: `ต้องการถอดสิทธิ์ผู้ดูแลของ ${email} หรือไม่? บัญชีนี้จะยังเล่นได้ตามปกติ แต่จะเข้าหน้าผู้ดูแลไม่ได้`,
+        confirmText: 'ถอดสิทธิ์',
+        danger: true
+      });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        await Data.removeAdmin(adminId);
+        toast(`ถอดสิทธิ์ผู้ดูแล ${email} แล้ว`, 'success');
+        route();
+      } catch (err) {
+        btn.disabled = false;
+        toast(friendlyError(err), 'error', 'ถอดสิทธิ์ไม่สำเร็จ');
+      }
+    });
   });
 
   viewEl.querySelector('#btn-reset-demo')?.addEventListener('click', async () => {

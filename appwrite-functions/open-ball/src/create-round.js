@@ -69,9 +69,28 @@ export default async function ({ req, res, log, error }) {
 
     const name = String(body.name || '').trim();
     if (name.length < 3) throw httpError(400, 'VALIDATION', 'ชื่อรอบต้องมีอย่างน้อย 3 ตัวอักษร');
+    if (name.length > 255) throw httpError(400, 'VALIDATION', 'ชื่อรอบยาวเกินไป (สูงสุด 255 ตัวอักษร)');
+    const description = String(body.description || '').trim() || null;
+    if (description && description.length > 2000) {
+      throw httpError(400, 'VALIDATION', 'รายละเอียดรอบยาวเกินไป (สูงสุด 2,000 ตัวอักษร)');
+    }
     const ballCount = Number(body.ballCount);
     if (!Number.isInteger(ballCount) || ballCount < 1 || ballCount > 1000) {
       throw httpError(400, 'VALIDATION', 'จำนวนลูกบอลต้องอยู่ระหว่าง 1 - 1,000 ลูก');
+    }
+
+    /* ตรวจช่วงเวลา: วันเวลาเริ่มต้องเป็นอนาคต (ถ้ากำหนด) และเวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม */
+    const startsAt = body.startsAt || null;
+    const endsAt = body.endsAt || null;
+    const startDate = startsAt ? new Date(startsAt) : null;
+    const endDate = endsAt ? new Date(endsAt) : null;
+    if (startDate && Number.isNaN(startDate.getTime())) throw httpError(400, 'VALIDATION', 'วันเวลาเริ่มไม่ถูกต้อง');
+    if (endDate && Number.isNaN(endDate.getTime())) throw httpError(400, 'VALIDATION', 'วันเวลาสิ้นสุดไม่ถูกต้อง');
+    if (startDate && startDate.getTime() < Date.now() - 60 * 1000) {
+      throw httpError(400, 'VALIDATION', 'เวลาเริ่มกิจกรรมต้องเป็นเวลาในอนาคต');
+    }
+    if (startDate && endDate && endDate.getTime() <= startDate.getTime()) {
+      throw httpError(400, 'VALIDATION', 'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มกิจกรรม');
     }
 
     /* ห้ามสร้างรอบใหม่ขณะที่ยังมีรอบเปิดอยู่/หยุดชั่วคราวและเหลือรางวัล */
@@ -87,14 +106,14 @@ export default async function ({ req, res, log, error }) {
     const now = new Date().toISOString();
     const round = await tdb.createRow(DB, 'rounds', sdk.ID.unique(), {
       name,
-      description: String(body.description || '').trim() || null,
+      description,
       status: 'DRAFT',
       totalBalls: ballCount,
       openedBalls: 0,
       totalPrizes: 0,
       awardedPrizes: 0,
-      startsAt: body.startsAt || null,
-      endsAt: body.endsAt || null
+      startsAt,
+      endsAt
     });
 
     try {
