@@ -275,8 +275,8 @@ hr-star-gift/
 - “เรียลไทม์” ใช้ Appwrite Realtime ผ่านตาราง `live_signals` (ตัวสัญญาณที่ส่งจาก server: ไม่มีข้อมูลรางวัล/ตำแหน่งลูก/อีเมลผู้เล่น) พร้อม polling safety-net ทุก ~15 วินาที
 - ตาราง `live_signals` เก็บ max ~6 ชั่วโมง และถูกล้างเอง (สัญญาณ: `round-created`, `round-started`, `round-updated`, `round-completed`, `round-deleted`, `ball-opened`, `prize-saved`, `prize-deleted`, `settings-updated`)
 - แพ็กเกจฟรีสร้างได้ 2 ฟังก์ชัน จึงรวม endpoint ฝั่งแอดมินไว้ใน `open-ball` router
-- ยังไม่มี GitHub Actions — deploy เว็บเป็นขั้นตอนmanual และต้อง bump `CACHE_VERSION` เอง
-- ยังไม่ได้ทดสอบกับผู้เล่นจริงพร้อมกัน 50–60 คนบนระบบจริง
+- ยังไม่มี GitHub Actions — deploy เว็บเป็นขั้นตอน manual และต้อง bump `CACHE_VERSION` เอง
+- ทดสอบโหลดจำลอง 60 บัญชีพร้อมกันผ่านแล้ว (ไม่มีลูกซ้ำ/สิทธิ์ซ้ำ/จำนวนรางวัลถูกต้อง) แต่ยังควรซักซ้อมกับอุปกรณ์จริงก่อนวันงาน
 
 ---
 
@@ -293,7 +293,11 @@ hr-star-gift/
 - ~~**Phase 5** — เสร็จแล้ว~~
   - Live Board แสดงเวลาล่าสุดที่อัปเดต และปุ่มส่งออกผู้โชคดี (CSV/JSON)
   - ผู้ดูแลรีเซ็ตรอบที่เริ่มแล้วกลับเป็นฉบับร่างได้ (ล้างผลการเล่น/ลูกบอล/ผู้โชคดีของรอบนั้น แต่เก็บรางวัลและตั้งค่ารอบ) พร้อมยืนยันชื่อรอบ
-- **Phase 6** — Security Review, ทดสอบ 50–60 คน, PWA, คู่มือครบชุด, Deploy GitHub Pages
+- ~~**Phase 6** — เสร็จแล้ว~~
+  - Security review: ไม่มี secret ใน frontend/repo, ตารางฐานข้อมูลเป็น server-only (ไม่มี client permission), get-game-state ส่งเฉพาะข้อมูลสาธารณะ (ไม่มี prizeId/ตำแหน่งรางวัล), action แอดมินตรวจสิทธิ์ฝั่งเซิร์ฟเวอร์ทุกครั้ง, bucket รูปเป็น public-read อย่างเดียว
+  - ทดสอบโหลดจำลอง 60 ผู้เล่นเปิดลูกพร้อมกัน: 60/60 สำเร็จ ไม่ซ้ำลูก/ไม่ซ้ำสิทธิ์/รางวัลถูกต้อง (รวม ~5 วินาที)
+  - PWA: manifest + service worker + precache ครบ (เพิ่ม `js/image-utils.js`, `404.html`) และลงทะเบียน SW
+  - อัปเดตคู่มือ (`docs/USER_MANUAL_TH.md`) และ deploy GitHub Pages
 
 ---
 
