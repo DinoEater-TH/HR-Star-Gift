@@ -178,6 +178,23 @@
       "indexes": []
     },
     {
+      "$id": "live_signals",
+      "databaseId": "hr_star_gift",
+      "name": "Live Signals",
+      "enabled": true,
+      "rowSecurity": false,
+      "$permissions": ["read(\"any\")"],
+      "columns": [
+        { "key": "kind", "type": "varchar", "size": 40, "required": true, "array": false },
+        { "key": "roundId", "type": "varchar", "size": 36, "required": false, "array": false, "default": null },
+        { "key": "at", "type": "datetime", "required": true, "array": false }
+      ],
+      "indexes": [
+        { "key": "signal_at", "type": "key", "columns": ["at"], "orders": ["DESC"] },
+        { "key": "signal_round", "type": "key", "columns": ["roundId"], "orders": ["ASC"] }
+      ]
+    },
+    {
       "$id": "audit_logs",
       "databaseId": "hr_star_gift",
       "name": "Audit Logs",

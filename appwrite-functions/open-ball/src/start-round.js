@@ -6,6 +6,7 @@
 
 import { randomInt } from 'node:crypto';
 import * as sdk from 'node-appwrite';
+import { signal } from './signal.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -159,6 +160,8 @@ export default async function ({ req, res, log, error }) {
         detail: `เริ่มรอบ "${updated.name}" พร้อมลูกบอล ${updated.totalBalls} ลูก (รางวัล ${totalPrizes} ชิ้น)`, at: now
       });
     } catch { /* audit เป็นงานเสริม */ }
+
+    await signal(tdb, 'round-started', roundId);
 
     log(`start-round by ${email}: ${roundId} balls=${slots.length} prizes=${totalPrizes}`);
     return res.json({ ok: true, data: mapRound(updated) });

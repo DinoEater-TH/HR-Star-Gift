@@ -233,7 +233,7 @@ function hydrateNewIcons(root) {
 function subscribeLive() {
   let t = null;
   Data.subscribe((event) => {
-    if (!['ball-opened', 'round-started', 'round-created', 'round-updated', 'round-completed', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
+    if (!['ball-opened', 'round-started', 'round-created', 'round-updated', 'round-completed', 'settings-updated', 'state-changed', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
     clearTimeout(t);
     t = setTimeout(async () => {
       try {

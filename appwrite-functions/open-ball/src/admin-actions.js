@@ -6,6 +6,7 @@
 
 import * as sdk from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
+import { signal } from './signal.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -234,6 +235,7 @@ export default async function ({ req, res, log, error }) {
       }
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, data);
       await audit(tdb, email, 'ROUND_UPDATED', `แก้ไขข้อมูลรอบ "${updated.name}"`);
+      await signal(tdb, 'round-updated', round.$id);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -249,6 +251,7 @@ export default async function ({ req, res, log, error }) {
       for (const b of await listAll(tdb, 'balls', [sdk.Query.equal('roundId', round.$id)])) await tdb.deleteRow(DB, 'balls', b.$id);
       await tdb.deleteRow(DB, 'rounds', round.$id);
       await audit(tdb, email, 'ROUND_DELETED', `ลบรอบฉบับร่าง "${round.name}"`);
+      await signal(tdb, 'round-deleted', round.$id);
       return res.json({ ok: true, data: true });
     }
 
@@ -261,6 +264,7 @@ export default async function ({ req, res, log, error }) {
       }
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
       await audit(tdb, email, 'ROUND_COMPLETED', `ปิดรอบ "${updated.name}"`);
+      await signal(tdb, 'round-completed', round.$id);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -270,6 +274,7 @@ export default async function ({ req, res, log, error }) {
       if (round.status !== 'ACTIVE') throw httpError(409, 'ROUND_LOCKED', 'หยุดได้เฉพาะรอบที่กำลังเปิดอยู่เท่านั้น');
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'PAUSED' });
       await audit(tdb, email, 'ROUND_PAUSED', `หยุดรอบ "${updated.name}" ชั่วคราว`);
+      await signal(tdb, 'round-updated', round.$id);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -282,6 +287,7 @@ export default async function ({ req, res, log, error }) {
       if (other) throw httpError(409, 'ROUND_LOCKED', `ยังมีรอบ "${other.name}" เปิดอยู่ กรุณาหยุดหรือปิดรอบนั้นก่อน`);
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'ACTIVE' });
       await audit(tdb, email, 'ROUND_RESUMED', `กลับมาเล่นต่อรอบ "${updated.name}"`);
+      await signal(tdb, 'round-updated', round.$id);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -294,6 +300,7 @@ export default async function ({ req, res, log, error }) {
       if (round.status === 'COMPLETED') throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ปิดหรือถูกยกเลิกไปแล้ว');
       const updated = await tdb.updateRow(DB, 'rounds', round.$id, { status: 'COMPLETED', completedAt: new Date().toISOString() });
       await audit(tdb, email, 'ROUND_CANCELLED', `ยกเลิกกิจกรรมรอบ "${updated.name}"`);
+      await signal(tdb, 'round-completed', round.$id);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
@@ -363,6 +370,7 @@ export default async function ({ req, res, log, error }) {
         await audit(tdb, email, 'PRIZE_CREATED', `เพิ่มรางวัล "${title}" จำนวน ${qty} ชิ้น`);
       }
       await syncRoundTotals(tdb, round.$id);
+      await signal(tdb, 'prize-saved', round.$id);
       return res.json({ ok: true, data: mapPrize(saved) });
     }
 
@@ -377,6 +385,7 @@ export default async function ({ req, res, log, error }) {
       await deletePrizeImageFile(req, prize.imageUrl);
       await syncRoundTotals(tdb, round.$id);
       await audit(tdb, email, 'PRIZE_DELETED', `ลบรางวัล "${prize.title}"`);
+      await signal(tdb, 'prize-deleted', round.$id);
       return res.json({ ok: true, data: true });
     }
 
@@ -453,6 +462,7 @@ export default async function ({ req, res, log, error }) {
         catch { saved = await tdb.updateRow(DB, 'system_settings', 'main', data); }
       }
       await audit(tdb, email, 'SETTINGS_UPDATED', `เปลี่ยนโหมดสิทธิ์เข้าเล่นเป็น ${mode}`);
+      await signal(tdb, 'settings-updated');
       return res.json({ ok: true, data: { accessMode: saved.accessMode, allowlist: saved.allowlist || [] } });
     }
 

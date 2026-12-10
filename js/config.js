@@ -46,7 +46,8 @@ export const CONFIG = {
       plays: 'plays',
       winners: 'winners',
       settings: 'system_settings',
-      auditLogs: 'audit_logs'
+      auditLogs: 'audit_logs',
+      liveSignals: 'live_signals'
     },
     functions: {
       createRound: 'create-round',

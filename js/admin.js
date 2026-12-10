@@ -1562,7 +1562,7 @@ async function renderSettings(seq) {
    ============================================================ */
 function setupRealtime() {
   Data.subscribe((event) => {
-    if (!['ball-opened', 'round-started', 'round-created', 'round-updated', 'round-completed', 'round-deleted', 'prize-saved', 'prize-deleted', 'settings-updated', 'storage-sync', 'demo-reset', 'session'].includes(event?.type)) return;
+    if (!['ball-opened', 'round-started', 'round-created', 'round-updated', 'round-completed', 'round-deleted', 'prize-saved', 'prize-deleted', 'settings-updated', 'state-changed', 'storage-sync', 'demo-reset', 'session'].includes(event?.type)) return;
     clearTimeout(realtimeTimer);
     realtimeTimer = setTimeout(() => {
       if (currentView === 'dashboard' || currentView === 'rounds' || currentView === 'winners' || currentView === 'players') {

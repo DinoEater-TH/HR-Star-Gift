@@ -1,5 +1,5 @@
 /**
- * HR Star Gift - Phase 3 validation script
+ * HR Star Gift - Phase 4 validation script
  * ------------------------------------------------------------
  * ตรวจสอบความถูกต้องของโค้ดก่อนรันจริง โดยไม่ต้องติดตั้ง dependency ใด ๆ
  *
@@ -198,7 +198,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`${color.cyan}HR Star Gift — ตรวจสอบโค้ด (Phase 3)${color.reset}`);
+  console.log(`${color.cyan}HR Star Gift — ตรวจสอบโค้ด (Phase 4)${color.reset}`);
   console.log(`${color.dim}โฟลเดอร์: ${ROOT}${color.reset}\n`);
 
   const files = await walk(ROOT);

@@ -5,6 +5,7 @@
    ============================================================ */
 
 import * as sdk from 'node-appwrite';
+import { signal } from './signal.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -221,6 +222,8 @@ export default async function ({ req, res, log, error }) {
         at: now
       });
     } catch { /* audit เป็นงานเสริม */ }
+
+    await signal(tdb, 'ball-opened', round.$id);
 
     log(`open-ball user=${userId} ball=${ball.number} prize=${prize ? prize.title : '-'}`);
 

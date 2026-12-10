@@ -92,7 +92,7 @@ async function loadState({ toastError = true } = {}) {
 
 function setupRealtime() {
   Data.subscribe((event) => {
-    if (!['ball-opened', 'round-started', 'round-created', 'round-completed', 'round-updated', 'prize-saved', 'prize-deleted', 'settings-updated', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
+    if (!['ball-opened', 'round-started', 'round-created', 'round-completed', 'round-updated', 'prize-saved', 'prize-deleted', 'settings-updated', 'state-changed', 'storage-sync', 'demo-reset'].includes(event?.type)) return;
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => loadState({ toastError: false }), 420);
   });

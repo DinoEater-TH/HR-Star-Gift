@@ -4,7 +4,7 @@
    รูปแบบข้อมูลขาออกทำให้ตรงกับ DemoBackend เดิม หน้าเว็บจึงแทบไม่ต้องแก้
    ============================================================ */
 
-import { Client, Account, Functions } from 'https://cdn.jsdelivr.net/npm/appwrite@30.0.0/+esm';
+import { Client, Account, Functions, Realtime, Channel } from 'https://cdn.jsdelivr.net/npm/appwrite@30.0.0/+esm';
 import { CONFIG } from './config.js';
 
 const client = new Client()
@@ -239,31 +239,69 @@ export const AppwriteBackend = {
     throw err;
   },
 
-  /* อัปเดตแบบเรียลไทม์: เฝ้าสถานะเกมแล้วแจ้งเมื่อเปลี่ยน (แทน Realtime ของแพลตฟอร์มในขั้นนี้) */
+  /* อัปเดตแบบเรียลไทม์ (Phase 4):
+     1) รับสัญญาณจาก Appwrite Realtime (ตาราง live_signals ที่ส่งจาก server)
+     2) มี safety-net polling ลดความถี่เหลือ ~15 วินาที (กรณี Realtime ตัดขาด) */
   subscribe(callback) {
     let stopped = false;
     let lastSig = '';
+    let pollTimer = null;
+    let pollActive = false;
+
     const signature = (s) => [
       s?.round?.id, s?.round?.status, s?.round?.openedBalls,
       s?.round?.awardedPrizes, s?.winners?.length, s?.balls?.length
     ].join('|');
+    const emitStateChanged = () => callback({ type: 'state-changed', at: Date.now() });
+
+    const stopPolling = () => {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    };
+
     const tick = async (initial = false) => {
-      if (stopped || document.hidden) return;
+      if (stopped || pollActive || document.hidden) return;
+      pollActive = true;
       try {
         const s = await exec('get-game-state', {});
         const sig = signature(s);
         if (initial) { lastSig = sig; return; }
-        if (lastSig && sig !== lastSig) {
-          callback({ type: 'ball-opened', at: Date.now() });
-        }
+        if (lastSig && sig !== lastSig) emitStateChanged();
         lastSig = sig;
       } catch { /* เงียบไว้ รอบถัดไปลองใหม่ */ }
+      finally { pollActive = false; }
     };
+
+    /* ---------- ต่อ Realtime ---------- */
+    const dbId = CONFIG.APPWRITE.databaseId || 'hr_star_gift';
+    const tableId = CONFIG.APPWRITE.collections.liveSignals || 'live_signals';
+    let realtimeUnsub = null;
+    try {
+      const rt = new Realtime(client);
+      const channel = Channel.tablesdb(dbId).table(tableId).row();
+      const sub = rt.subscribe(channel, (event) => {
+        const kind = event?.payload?.kind;
+        if (!kind) return;
+        callback({ type: kind, at: Date.now() });
+      });
+      // rt.subscribe คืน Promise<subscription> — ตั้ง unsubscribe หลังได้
+      Promise.resolve(sub).then((s) => {
+        if (!s) return;
+        if (typeof s === 'function') realtimeUnsub = s;
+        else if (typeof s.unsubscribe === 'function') realtimeUnsub = s.unsubscribe.bind(s);
+      }).catch(() => { /* ไม่เป็นไร */ });
+    } catch { /* ถ้า Realtime ไม่รองรับแล้วใช้ polling */ }
+
+    stopPolling();
     tick(true);
-    const timer = setInterval(() => tick(false), 4000);
+    pollTimer = setInterval(() => { void tick(false); }, 15000);
+    const onVis = () => { if (!document.hidden) { void tick(true); } };
+    document.addEventListener('visibilitychange', onVis);
+
     return () => {
       stopped = true;
-      clearInterval(timer);
+      stopPolling();
+      document.removeEventListener('visibilitychange', onVis);
+      if (realtimeUnsub) { try { realtimeUnsub(); } catch { /* ignore */ } }
     };
   }
 };
