@@ -145,7 +145,28 @@ appwrite.cmd push functions
 ตรวจว่า Environment Variables ของทั้งสองฟังก์ชันมี `APPWRITE_API_KEY`
 (ค่า key ต้องมีสิทธิ์อ่าน/เขียนตารางในฐานข้อมูลนี้) และใช้ runtime `node-22`
 
-### 3) ตั้งค่า OAuth และเว็บ
+> ฟังก์ชัน `open-ball` ต้องมี scope `files.read` และ `files.write` สำหรับอัปโหลดรูปของรางวัล
+> (กำหนดไว้ใน `appwrite.config.json` แล้ว — ตรวจใน Console → Functions → Open Ball → Settings → Scopes)
+
+### 3) เตรียม Storage bucket สำหรับรูปของรางวัล
+
+รูปที่แอดมินอัปโหลดจากมือถือ/คอมพิวเตอร์จะถูกย่อและบีบอัดในเบราว์เซอร์
+(ด้านยาวสุด 640 px, WebP, เป้าหมายไม่เกิน ~200 KB) แล้วเก็บใน Appwrite Storage
+bucket ชื่อ `prize_images` — ถ้ายังไม่มีให้สร้างครั้งเดียว:
+
+```powershell
+appwrite.cmd storage create-bucket --bucket-id prize_images --name "Prize Images" `
+  --permissions 'read("any")' --maximum-file-size 2097152 `
+  --allowed-file-extensions png --allowed-file-extensions jpg `
+  --allowed-file-extensions jpeg --allowed-file-extensions webp `
+  --compression none --antivirus --transformations --enabled
+```
+
+> - `read("any")` ทำให้ผู้เล่นและกระดาน LIVE ดูรูปได้โดยไม่ต้องล็อกอิน
+> - การอัปโหลด/ลบไฟล์ทำผ่านฟังก์ชัน `open-ball` เท่านั้น (ตรวจสิทธิ์แอดมินที่เซิร์ฟเวอร์)
+> - รูปเก่าจะถูกลบอัตโนมัติเมื่อเปลี่ยนรูปหรือลบรางวัล (เฉพาะรอบฉบับร่างที่ยังไม่มีผู้โชคดี)
+
+### 4) ตั้งค่า OAuth และเว็บ
 
 - Google Cloud Console → OAuth Client → Authorized JavaScript origins ต้องมีโดเมนที่ใช้งานจริง
   (เช่น `http://localhost:5173` และ `https://dinoeater-th.github.io`)
@@ -214,6 +235,7 @@ hr-star-gift/
 │   ├── starfield.js           พื้นหลังอวกาศ
 │   ├── data.js                Data Layer (เลือก Demo/Appwrite แบบ lazy-load)
 │   ├── appwrite-backend.js    ตัวเชื่อม Appwrite จริง (Auth + Functions)
+│   ├── image-utils.js         ย่อ/บีบอัดรูป (WebP ≤ 640px) ก่อนอัปโหลด
 │   ├── auth.js                Session + ป้องกันหน้า
 │   ├── demo/demo-backend.js   Backend จำลอง (ใช้เฉพาะโหมดสาธิต)
 │   ├── home.js / login.js / player.js / admin.js / board.js

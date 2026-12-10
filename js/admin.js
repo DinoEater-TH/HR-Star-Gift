@@ -13,6 +13,7 @@ import {
   avatarHTML, prizeImage, toast, confirmDialog, createModal, csvDownload,
   debounce
 } from './ui.js';
+import { shrinkImage } from './image-utils.js';
 
 initShell();
 
@@ -922,6 +923,9 @@ function openPrizeForm(round, prize = null) {
   }
   const isEdit = !!prize;
   let imageUrl = prize?.imageUrl || '';
+  const absoluteUrl = (src) => {
+    try { return new URL(src, location.href).href; } catch { return src; }
+  };
 
   const m = createModal({
     title: isEdit ? 'แก้ไขของรางวัล' : 'เพิ่มของรางวัล',
@@ -954,10 +958,11 @@ function openPrizeForm(round, prize = null) {
                 ${imageUrl ? `<img src="${esc(imageUrl)}" alt="ตัวอย่างรูป">` : icon('image')}
               </div>
               <div class="iu-controls">
-                <input class="file-input" id="pf-file" type="file" accept="image/png,image/jpeg,image/webp">
-                <span class="hint">อัปโหลดรูปได้ (ระบบจะย่อขนาดให้อัตโนมัติ) หรือเลือกจากรูปตัวอย่าง</span>
+                <input class="file-input" id="pf-file" type="file" accept="image/*">
+                <span class="hint">อัปโหลดรูปจากมือถือหรือคอมพิวเตอร์ ระบบจะย่อและบีบอัดรูปให้อัตโนมัติก่อนบันทึก</span>
+                <span class="hint" id="pf-size"></span>
                 <div class="preset-grid">
-                  ${PRESET_IMAGES.map((src) => `<button type="button" class="preset-thumb ${imageUrl === src ? 'is-selected' : ''}" data-src="${esc(src)}" title="ใช้รูปตัวอย่าง"><img src="${esc(src)}" alt=""></button>`).join('')}
+                  ${PRESET_IMAGES.map((src) => `<button type="button" class="preset-thumb ${imageUrl === absoluteUrl(src) ? 'is-selected' : ''}" data-src="${esc(src)}" title="ใช้รูปตัวอย่าง"><img src="${esc(src)}" alt=""></button>`).join('')}
                 </div>
               </div>
             </div>
@@ -989,22 +994,37 @@ function openPrizeForm(round, prize = null) {
 
   m.modal.querySelectorAll('.preset-thumb').forEach((btn) => {
     btn.addEventListener('click', () => {
-      imageUrl = btn.dataset.src;
+      imageUrl = absoluteUrl(btn.dataset.src);
       m.modal.querySelectorAll('.preset-thumb').forEach((b) => b.classList.toggle('is-selected', b === btn));
       preview.innerHTML = `<img src="${esc(imageUrl)}" alt="ตัวอย่างรูป">`;
+      const sizeHint = m.modal.querySelector('#pf-size');
+      if (sizeHint) sizeHint.textContent = '';
     });
   });
 
   m.modal.querySelector('#pf-file').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) { showPrizeError('กรุณาเลือกไฟล์รูปภาพเท่านั้น'); return; }
+    if (!String(file.type || '').startsWith('image/')) { showPrizeError('กรุณาเลือกไฟล์รูปภาพเท่านั้น'); return; }
+    const saveBtn = m.modal.querySelector('[data-act="save"]');
+    const sizeHint = m.modal.querySelector('#pf-size');
+    saveBtn.disabled = true;
+    if (sizeHint) sizeHint.textContent = 'กำลังย่อและบีบอัดรูป…';
     try {
-      imageUrl = await resizeImage(file, 520);
+      const small = await shrinkImage(file);
+      imageUrl = small.dataUrl;
       preview.innerHTML = `<img src="${esc(imageUrl)}" alt="ตัวอย่างรูป">`;
+      if (sizeHint) {
+        const kb = Math.max(1, Math.round(small.bytes / 1024));
+        sizeHint.textContent = `รูปพร้อมบันทึก: ${small.width}×${small.height} px • ${kb} KB`;
+      }
       m.modal.querySelectorAll('.preset-thumb').forEach((b) => b.classList.remove('is-selected'));
     } catch {
-      showPrizeError('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้');
+      imageUrl = '';
+      if (sizeHint) sizeHint.textContent = '';
+      showPrizeError('ไม่สามารถอ่านไฟล์รูปภาพนี้ได้ ลองบันทึกเป็น JPG แล้วอัปโหลดใหม่');
+    } finally {
+      saveBtn.disabled = false;
     }
   });
 
@@ -1025,17 +1045,27 @@ function openPrizeForm(round, prize = null) {
     const image = String(imageUrl || '').trim();
     if (title.length < 2) { showPrizeError('กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร'); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { showPrizeError('จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป'); return; }
-    const okImageRef = /^https?:/i.test(image) || image.startsWith('data:image/') || image.startsWith('assets/') || image.startsWith('/');
-    if (image && !okImageRef) { showPrizeError('กรุณากรอกลิงก์รูปภาพของรางวัลที่ถูกต้อง (เริ่มด้วย http:// หรือ https:// หรือ assets/)'); return; }
+    const okImageRef = /^https?:\/\//i.test(image) || image.startsWith('data:image/');
+    if (image && !okImageRef) { showPrizeError('กรุณาแนบรูปหรือใช้ลิงก์รูปภาพที่ขึ้นต้นด้วย http:// หรือ https://'); return; }
 
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังบันทึก…';
+    let finalImage = image;
+    let uploaded = '';
     try {
-      await Data.savePrize({ id: prize?.id || null, roundId: round.id, title, description, imageUrl: image || null, quantity });
+      if (image.startsWith('data:image/')) {
+        btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังอัปโหลดรูป…';
+        finalImage = await Data.uploadPrizeImage(image);
+        uploaded = finalImage;
+      }
+      btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังบันทึก…';
+      await Data.savePrize({ id: prize?.id || null, roundId: round.id, title, description, imageUrl: finalImage || null, quantity });
       toast(isEdit ? 'บันทึกการแก้ไขรางวัลแล้ว' : 'เพิ่มของรางวัลแล้ว', 'success');
       m.close();
       route();
     } catch (err) {
+      if (uploaded && typeof Data.deletePrizeImage === 'function') {
+        Data.deletePrizeImage(uploaded).catch(() => { /* เก็บกวาดไฟล์ที่ไม่ถูกใช้ */ });
+      }
       btn.disabled = false;
       btn.innerHTML = `${icon('check')} ${isEdit ? 'บันทึกการแก้ไข' : 'เพิ่มของรางวัล'}`;
       showPrizeError(friendlyError(err));
@@ -1422,30 +1452,4 @@ function dateStamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
-}
-
-function resizeImage(file, maxSize = 520) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const ratio = Math.min(1, maxSize / Math.max(img.width, img.height));
-        const w = Math.max(1, Math.round(img.width * ratio));
-        const h = Math.max(1, Math.round(img.height * ratio));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        let dataUrl = '';
-        try { dataUrl = canvas.toDataURL('image/webp', 0.85); } catch { dataUrl = canvas.toDataURL('image/png'); }
-        resolve(dataUrl);
-      };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
 }

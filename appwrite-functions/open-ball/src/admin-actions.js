@@ -5,6 +5,7 @@
    ============================================================ */
 
 import * as sdk from 'node-appwrite';
+import { InputFile } from 'node-appwrite/file';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -83,6 +84,20 @@ async function syncRoundTotals(tdb, roundId) {
   return { totalPrizes, awardedPrizes, prizes };
 }
 
+/* ---------- รูปภาพรางวัล (Appwrite Storage) ---------- */
+const PRIZE_BUCKET = 'prize_images';
+function prizeImageFileId(url) {
+  const m = new RegExp(`/storage/buckets/${PRIZE_BUCKET}/files/([A-Za-z0-9._-]+)(?:/|$)`).exec(String(url || ''));
+  return m ? m[1] : '';
+}
+async function deletePrizeImageFile(req, url) {
+  const fileId = prizeImageFileId(url);
+  if (!fileId) return;
+  try {
+    await new sdk.Storage(serverClient(req)).deleteFile({ bucketId: PRIZE_BUCKET, fileId });
+  } catch { /* ไฟล์อาจถูกลบไปแล้ว */ }
+}
+
 const mapRound = (r) => r ? {
   id: r.$id, name: r.name, description: r.description || '', status: r.status,
   totalBalls: r.totalBalls, openedBalls: r.openedBalls,
@@ -120,6 +135,37 @@ export default async function ({ req, res, log, error }) {
     if (action === 'getRound') {
       const round = await getRoundOr404(tdb, body.roundId);
       return res.json({ ok: true, data: mapRound(round) });
+    }
+
+    /* อัปโหลดรูปที่ย่อ/บีบอัดจากเบราว์เซอร์แล้วขึ้น Storage (คืน URL สั้น ๆ เก็บในตาราง) */
+    if (action === 'uploadPrizeImage') {
+      const raw = String(body.dataUrl || '').trim();
+      const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(raw);
+      if (!m) throw httpError(400, 'VALIDATION', 'ไฟล์รูปภาพต้องเป็น PNG, JPG หรือ WebP เท่านั้น');
+      const mime = m[1];
+      const buffer = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+      if (!buffer.length) throw httpError(400, 'VALIDATION', 'ไม่พบข้อมูลรูปภาพ');
+      if (buffer.length > 1024 * 1024) throw httpError(400, 'IMAGE_TOO_LARGE', 'รูปภาพใหญ่เกิน 1 MB กรุณาเลือกรูปอื่น');
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/jpeg' ? 'jpg' : 'webp';
+      const storage = new sdk.Storage(serverClient(req));
+      let file;
+      try {
+        file = await storage.createFile({
+          bucketId: PRIZE_BUCKET,
+          fileId: sdk.ID.unique(),
+          file: InputFile.fromBuffer(buffer, `prize-${Date.now()}.${ext}`)
+        });
+      } catch (e) {
+        error('uploadPrizeImage storage error: ' + (e?.message || e) + ' | code=' + (e?.code || '') + ' | bytes=' + buffer.length);
+        throw httpError(502, 'STORAGE_ERROR', 'อัปโหลดรูปไม่สำเร็จ: ' + (e?.message || 'storage error'));
+      }
+      const url = `${ENDPOINT.replace(/\/+$/, '')}/storage/buckets/${PRIZE_BUCKET}/files/${file.$id}/view?project=${PROJECT_ID}`;
+      return res.json({ ok: true, data: { fileId: file.$id, url } });
+    }
+
+    if (action === 'deletePrizeImage') {
+      await deletePrizeImageFile(req, body.url);
+      return res.json({ ok: true, data: true });
     }
 
     if (action === 'updateRound') {
@@ -218,12 +264,13 @@ export default async function ({ req, res, log, error }) {
       if (!Number.isInteger(qty) || qty < 1) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป');
       const description = String(body.description || '').trim() || null;
       const imageRaw = String(body.imageUrl || '').trim();
-      /* ตรวจสอบรูปภาพของรางวัล: อนุญาต URL http(s) / path ภายในระบบ (assets/...) / ว่าง */
+      /* รองรับเฉพาะลิงก์ https/http (รูปที่อัปโหลดขึ้น Storage หรือรูปตัวอย่างแบบ absolute) */
       if (imageRaw) {
-        const badScheme = /^[a-z][a-z0-9+.-]*:/i.test(imageRaw) && !/^(https?|data):/i.test(imageRaw);
-        const tooLong = !imageRaw.startsWith('data:') && imageRaw.length > 2048;
-        if (badScheme || tooLong) {
-          throw httpError(400, 'VALIDATION', 'รูปภาพของรางวัลต้องเป็นลิงก์รูปภาพที่ถูกต้อง (http/https/data) หรือไฟล์รูปภาพในระบบเท่านั้น');
+        if (!/^https?:\/\//i.test(imageRaw)) {
+          throw httpError(400, 'VALIDATION', 'รูปภาพของรางวัลต้องเป็นลิงก์ https:// ที่ได้จากการอัปโหลดหรือรูปตัวอย่างในระบบ');
+        }
+        if (imageRaw.length > 2000) {
+          throw httpError(400, 'VALIDATION', 'ลิงก์รูปภาพยาวเกินไป กรุณาอัปโหลดรูปใหม่');
         }
       }
       const imageUrl = imageRaw || null;
@@ -235,6 +282,9 @@ export default async function ({ req, res, log, error }) {
         catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบของรางวัล'); }
         if (prize.awarded > qty) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องไม่น้อยกว่าจำนวนที่แจกไปแล้ว');
         saved = await tdb.updateRow(DB, 'prizes', prize.$id, { title, description, imageUrl, quantity: qty });
+        if (prize.imageUrl && prize.imageUrl !== imageUrl) {
+          await deletePrizeImageFile(req, prize.imageUrl);
+        }
         await audit(tdb, email, 'PRIZE_UPDATED', `แก้ไขรางวัล "${title}" จำนวน ${qty} ชิ้น`);
       } else {
         const existing = await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)]);
@@ -256,6 +306,7 @@ export default async function ({ req, res, log, error }) {
       if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'ลบรางวัลได้เฉพาะรอบฉบับร่างเท่านั้น');
       if (prize.awarded > 0) throw httpError(409, 'ROUND_LOCKED', 'รางวัลนี้ถูกแจกไปแล้ว จึงลบไม่ได้');
       await tdb.deleteRow(DB, 'prizes', prize.$id);
+      await deletePrizeImageFile(req, prize.imageUrl);
       await syncRoundTotals(tdb, round.$id);
       await audit(tdb, email, 'PRIZE_DELETED', `ลบรางวัล "${prize.title}"`);
       return res.json({ ok: true, data: true });

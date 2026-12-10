@@ -846,6 +846,16 @@ export const DemoBackend = {
     );
   },
 
+  /* โหมดจำลองเก็บรูปเป็น data URL ในเบราว์เซอร์โดยตรง */
+  async uploadPrizeImage(dataUrl) {
+    await delay(80);
+    return String(dataUrl || '');
+  },
+
+  async deletePrizeImage() {
+    return true;
+  },
+
   async savePrize({ id = null, roundId, title, description = '', imageUrl = '', quantity }) {
     await delay(260);
     const session = getSessionSync();

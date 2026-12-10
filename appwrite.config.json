@@ -195,6 +195,20 @@
       ]
     }
   ],
+  "buckets": [
+    {
+      "$id": "prize_images",
+      "$permissions": ["read(\"any\")"],
+      "fileSecurity": false,
+      "name": "Prize Images",
+      "enabled": true,
+      "maximumFileSize": 2097152,
+      "allowedFileExtensions": ["png", "jpg", "jpeg", "webp"],
+      "compression": "none",
+      "encryption": true,
+      "antivirus": true
+    }
+  ],
   "functions": [
     {
       "$id": "get-game-state",
@@ -219,7 +233,7 @@
       "execute": ["users"],
       "enabled": true,
       "timeout": 120,
-      "scopes": ["rows.read", "rows.write", "users.read"],
+      "scopes": ["rows.read", "rows.write", "users.read", "files.read", "files.write"],
       "variables": {}
     }
   ]

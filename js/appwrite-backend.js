@@ -176,6 +176,16 @@ export const AppwriteBackend = {
     return adminAction({ action: 'savePrize', ...payload });
   },
 
+  /* อัปโหลดรูปที่ย่อแล้วขึ้น Appwrite Storage -> คืน URL สาธารณะ (เก็บในตาราง prizes) */
+  async uploadPrizeImage(dataUrl) {
+    const data = await adminAction({ action: 'uploadPrizeImage', dataUrl });
+    return data.url;
+  },
+
+  async deletePrizeImage(url) {
+    return adminAction({ action: 'deletePrizeImage', url });
+  },
+
   async deletePrize(prizeId) {
     return adminAction({ action: 'deletePrize', prizeId });
   },
