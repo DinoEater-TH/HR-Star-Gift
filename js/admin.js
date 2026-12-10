@@ -318,6 +318,7 @@ async function renderRounds(seq) {
     const isActive = r.status === 'ACTIVE';
     const isPaused = r.status === 'PAUSED';
     const insufficient = r.totalBalls < r.totalPrizes;
+    const expired = r.endsAt ? new Date(r.endsAt).getTime() <= Date.now() : false;
     return `
       <article class="round-card ${isActive || isPaused || isExhausted ? 'is-current' : ''}">
         ${isActive || isPaused ? '<span class="rc-badge-current">รอบปัจจุบัน</span>' : ''}
@@ -339,6 +340,10 @@ async function renderRounds(seq) {
           <div class="validation-box danger" style="padding:8px 11px">
             ${icon('alert')} จำนวนลูกบอลน้อยกว่าจำนวนรางวัล — ต้องเพิ่มลูกบอลก่อนเริ่มเกม
           </div>` : ''}
+        ${isDraft && expired ? `
+          <div class="validation-box danger" style="padding:8px 11px">
+            ${icon('alert')} เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว — แก้ไขช่วงเวลาก่อนเริ่มเกม
+          </div>` : ''}
         ${isDraft ? `
           <div class="validation-box ${insufficient ? 'danger' : r.totalPrizes > 0 ? 'ok' : ''}" style="padding:8px 11px">
             ${r.totalPrizes > 0
@@ -352,7 +357,7 @@ async function renderRounds(seq) {
         <div class="rc-actions">
           ${isDraft ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="prizes" data-id="${esc(r.id)}">${icon('gift')} จัดการรางวัล</button>
-            <button type="button" class="btn btn-gold btn-sm" data-act="start" data-id="${esc(r.id)}" ${r.totalPrizes < 1 || insufficient ? 'disabled title="ต้องมีรางวัลและลูกบอลเพียงพอก่อนเริ่ม"' : blocking ? `disabled title="ยังมีรอบ &quot;${esc(blockingRound.name)}&quot; เปิดอยู่และเหลือรางวัล"` : ''}>${icon('play')} เริ่มเกม</button>
+            <button type="button" class="btn btn-gold btn-sm" data-act="start" data-id="${esc(r.id)}" ${expired ? 'disabled title="เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว"' : r.totalPrizes < 1 || insufficient ? 'disabled title="ต้องมีรางวัลและลูกบอลเพียงพอก่อนเริ่ม"' : blocking ? `disabled title="ยังมีรอบ &quot;${esc(blockingRound.name)}&quot; เปิดอยู่และเหลือรางวัล"` : ''}>${icon('play')} เริ่มเกม</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="${esc(r.id)}">${icon('edit')} แก้ไข</button>
             <button type="button" class="btn btn-danger btn-sm btn-icon-only" data-act="delete" data-id="${esc(r.id)}" title="ลบรอบฉบับร่าง" aria-label="ลบรอบ">${icon('trash')}</button>
           ` : isExhausted ? `
@@ -742,6 +747,7 @@ async function openRoundDetail(roundId) {
     const r = list.find((x) => x.id === roundId);
     if (!r) return;
     const remainingPrizes = Math.max(0, r.totalPrizes - r.awardedPrizes);
+    const expired = r.endsAt ? new Date(r.endsAt).getTime() <= Date.now() : false;
     const m = createModal({
       title: r.name,
       subtitle: 'รายละเอียดรอบกิจกรรม',
@@ -804,7 +810,7 @@ async function openRoundDetail(roundId) {
           <div class="form-note mt-16">${icon('lock')}<span>รอบนี้เริ่มเกมแล้ว ข้อมูลรางวัลและจำนวนลูกบอลถูกล็อก ไม่สามารถแก้ไขได้</span></div>`}`,
       footer: `
         <button type="button" class="btn btn-ghost" data-act="close">ปิด</button>
-        ${r.status === 'DRAFT' ? `<button type="button" class="btn btn-primary" data-act="start">${icon('play')} เริ่มเกม</button>` : ''}
+        ${r.status === 'DRAFT' ? `<button type="button" class="btn btn-primary" data-act="start" ${expired ? 'disabled title="เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว"' : ''}>${icon('play')} เริ่มเกม</button>` : ''}
         <a class="btn btn-outline-gold" href="board.html" target="_blank" rel="noopener">${icon('tv')} กระดาน LIVE</a>`
     });
     m.modal.querySelector('[data-act="close"]').addEventListener('click', m.close);
