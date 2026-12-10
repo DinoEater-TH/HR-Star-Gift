@@ -364,12 +364,14 @@ async function renderRounds(seq) {
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <button type="button" class="btn btn-gold btn-sm" data-act="new-round">${icon('refresh')} สร้างรอบใหม่</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="complete" data-id="${esc(r.id)}">${icon('check')} ปิดรอบ</button>
+            <button type="button" class="btn btn-danger btn-sm" data-act="reset" data-id="${esc(r.id)}">${icon('refresh')} รีเซ็ตรอบนี้</button>
           ` : isPaused ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="edit" data-id="${esc(r.id)}">${icon('edit')} แก้ไขข้อมูล</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="prizes" data-id="${esc(r.id)}">${icon('gift')} ดูรางวัล</button>
             <button type="button" class="btn btn-gold btn-sm" data-act="resume" data-id="${esc(r.id)}">${icon('play')} เล่นต่อ</button>
             <button type="button" class="btn btn-danger btn-sm" data-act="cancel" data-id="${esc(r.id)}">${icon('alert')} ยกเลิกกิจกรรม</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-act="reset" data-id="${esc(r.id)}" title="ล้างผลการเล่นแล้วกลับเป็นฉบับร่าง">${icon('refresh')} รีเซ็ต</button>
           ` : isActive ? `
             <button type="button" class="btn btn-primary btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <a class="btn btn-ghost btn-sm" href="board.html" target="_blank" rel="noopener">${icon('tv')} กระดาน LIVE</a>
@@ -379,6 +381,7 @@ async function renderRounds(seq) {
           ` : `
             <button type="button" class="btn btn-ghost btn-sm" data-act="detail" data-id="${esc(r.id)}">${icon('search')} ดูรายละเอียด</button>
             <button type="button" class="btn btn-ghost btn-sm" data-act="new-round">${icon('plus')} สร้างรอบใหม่</button>
+            <button type="button" class="btn btn-danger btn-sm" data-act="reset" data-id="${esc(r.id)}">${icon('refresh')} รีเซ็ตรอบนี้</button>
           `}
         </div>
       </article>`;
@@ -423,6 +426,7 @@ async function renderRounds(seq) {
       if (act === 'pause') pauseRoundFlow(id);
       if (act === 'resume') resumeRoundFlow(id);
       if (act === 'cancel') cancelRoundFlow(id);
+      if (act === 'reset') resetRoundFlow(id);
       if (act === 'new-round') beginNewRound();
     });
   });
@@ -718,6 +722,62 @@ async function cancelRoundFlow(roundId) {
   }
 }
 
+async function resetRoundFlow(roundId) {
+  const round = rounds.find((r) => r.id === roundId);
+  if (!round) return;
+  const m = createModal({
+    title: 'รีเซ็ตรอบกิจกรรม',
+    subtitle: 'ล้างผลการเล่นแล้วกลับไปเป็นฉบับร่าง',
+    body: `
+      <div class="validation-box danger" style="margin-bottom:12px">
+        ${icon('alert')}
+        <div>
+          <strong>การรีเซ็ตจะลบผลการเล่นของรอบนี้ทั้งหมด</strong>
+          <div style="margin-top:4px;font-size:12px">ผู้โชคดี, ประวัติการเปิดลูกบอล, และลูกบอลที่สุ่มไว้ จะถูกล้าง — รายการรางวัลและการตั้งค่ารอบจะยังอยู่</div>
+        </div>
+      </div>
+      <div class="form-note" style="margin-bottom:10px">รอบ: <strong style="color:var(--ink)">${esc(round.name)}</strong></div>
+      <label class="field">
+        <span>พิมพ์ชื่อรอบเพื่อยืนยัน <span class="req">*</span></span>
+        <input id="reset-confirm-name" class="input" type="text" placeholder="${esc(round.name)}" autocomplete="off">
+      </label>
+    `,
+    footer: `
+      <button type="button" class="btn btn-ghost" data-close>ยกเลิก</button>
+      <button type="button" class="btn btn-danger" id="btn-confirm-reset">${icon('refresh')} รีเซ็ตรอบนี้</button>
+    `
+  });
+
+  m.footer.querySelector('#btn-confirm-reset').addEventListener('click', async (e) => {
+    const confirmName = String(m.body.querySelector('#reset-confirm-name').value || '').trim();
+    if (confirmName !== round.name) {
+      toast('ชื่อรอบที่พิมพ์ไม่ตรง กรุณาพิมพ์ให้ตรงเพื่อยืนยัน', 'error');
+      return;
+    }
+    const ok = await confirmDialog({
+      title: 'ยืนยันรีเซ็ตรอบ',
+      message: `ยืนยันล้างผลการเล่นของรอบ "${esc(round.name)}" และกลับไปเป็นฉบับร่างหรือไม่?`,
+      confirmText: 'รีเซ็ตรอบนี้',
+      danger: true
+    });
+    if (!ok) return;
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="btn-spinner"></span> กำลังรีเซ็ต...';
+    try {
+      await Data.resetRound(roundId, confirmName);
+      m.close();
+      toast('รีเซ็ตรอบเรียบร้อยแล้ว รอบกลับไปเป็นฉบับร่าง', 'success');
+      route();
+    } catch (err) {
+      toast(friendlyError(err), 'error', 'รีเซ็ตรอบไม่สำเร็จ');
+      btn.disabled = false;
+      btn.innerHTML = `${icon('refresh')} รีเซ็ตรอบนี้`;
+      hydrateIcons(btn);
+    }
+  });
+}
+
 async function deleteRoundFlow(roundId) {
   const round = rounds.find((r) => r.id === roundId);
   if (!round) return;
@@ -810,6 +870,7 @@ async function openRoundDetail(roundId) {
           <div class="form-note mt-16">${icon('lock')}<span>รอบนี้เริ่มเกมแล้ว ข้อมูลรางวัลและจำนวนลูกบอลถูกล็อก ไม่สามารถแก้ไขได้</span></div>`}`,
       footer: `
         <button type="button" class="btn btn-ghost" data-act="close">ปิด</button>
+        ${r.status !== 'DRAFT' ? `<button type="button" class="btn btn-danger btn-sm" data-act="reset">${icon('refresh')} รีเซ็ตรอบนี้</button>` : ''}
         ${r.status === 'DRAFT' ? `<button type="button" class="btn btn-primary" data-act="start" ${expired ? 'disabled title="เวลาสิ้นสุดของรอบนี้ผ่านไปแล้ว"' : ''}>${icon('play')} เริ่มเกม</button>` : ''}
         <a class="btn btn-outline-gold" href="board.html" target="_blank" rel="noopener">${icon('tv')} กระดาน LIVE</a>`
     });
@@ -819,6 +880,7 @@ async function openRoundDetail(roundId) {
       exportWinnersCSV(winners.map((w) => ({ ...w, roundName: r.name })));
     });
     m.modal.querySelector('[data-act="start"]')?.addEventListener('click', () => { m.close(); startRoundFlow(roundId); });
+    m.modal.querySelector('[data-act="reset"]')?.addEventListener('click', () => { m.close(); resetRoundFlow(roundId); });
   } catch (err) {
     toast(friendlyError(err), 'error');
   }

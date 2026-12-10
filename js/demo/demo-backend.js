@@ -1083,6 +1083,32 @@ export const DemoBackend = {
     return clone(round);
   },
 
+  async resetRound(roundId, confirmName) {
+    await delay(260);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status === 'DRAFT') throw error('ROUND_LOCKED', 'รอบนี้ยังเป็นฉบับร่างอยู่แล้ว ไม่มีผลการเล่นให้รีเซ็ต');
+    if (String(confirmName || '').trim() !== round.name) {
+      throw error('VALIDATION', 'กรุณาพิมพ์ชื่อรอบให้ตรงเพื่อยืนยันการรีเซ็ต');
+    }
+    state.winners = state.winners.filter((w) => w.roundId !== roundId);
+    state.plays = state.plays.filter((p) => p.roundId !== roundId);
+    state.balls = state.balls.filter((b) => b.roundId !== roundId);
+    state.prizes.forEach((p) => { if (p.roundId === roundId) p.awarded = 0; });
+    round.status = 'DRAFT';
+    round.openedBalls = 0;
+    round.awardedPrizes = 0;
+    round.startedAt = null;
+    round.completedAt = null;
+    round.updatedAt = nowISO();
+    audit(state, 'ROUND_RESET', `รีเซ็ตรอบ "${round.name}" (ล้างผลการเล่นและผู้โชคดีแล้วกลับเป็นฉบับร่าง)`);
+    writeState(state, { type: 'round-updated', detail: { roundId } });
+    return clone(round);
+  },
+
   async listWinners({ roundId = null, search = '' } = {}) {
     await delay(140);
     const session = getSessionSync();

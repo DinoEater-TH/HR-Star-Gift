@@ -304,6 +304,44 @@ export default async function ({ req, res, log, error }) {
       return res.json({ ok: true, data: mapRound(updated) });
     }
 
+    /* รีเซ็ตรอบ: ล้างผลการเล่น/ลูกบอล/ผู้โชคดีของรอบนี้ แล้วกลับไปเป็น DRAFT
+       ใช้สำหรับทดสอบหรือเริ่มรอบเดิมใหม่ (เก็บการตั้งค่ารอบและรายการรางวัลไว้) */
+    if (action === 'resetRound') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status === 'DRAFT') {
+        throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ยังเป็นฉบับร่างอยู่แล้ว ไม่มีผลการเล่นให้รีเซ็ต');
+      }
+      const confirmName = String(body.confirmName || '').trim();
+      if (confirmName !== round.name) {
+        throw httpError(400, 'VALIDATION', 'กรุณาพิมพ์ชื่อรอบให้ตรงเพื่อยืนยันการรีเซ็ต');
+      }
+
+      for (const w of await listAll(tdb, 'winners', [sdk.Query.equal('roundId', round.$id)])) {
+        await tdb.deleteRow(DB, 'winners', w.$id);
+      }
+      for (const p of await listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)])) {
+        await tdb.deleteRow(DB, 'plays', p.$id);
+      }
+      for (const b of await listAll(tdb, 'balls', [sdk.Query.equal('roundId', round.$id)])) {
+        await tdb.deleteRow(DB, 'balls', b.$id);
+      }
+      for (const p of await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)])) {
+        await tdb.updateRow(DB, 'prizes', p.$id, { awarded: 0 });
+      }
+
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, {
+        status: 'DRAFT',
+        openedBalls: 0,
+        awardedPrizes: 0,
+        startedAt: null,
+        completedAt: null
+      });
+      await syncRoundTotals(tdb, round.$id);
+      await audit(tdb, email, 'ROUND_RESET', `รีเซ็ตรอบ "${round.name}" (ล้างผลการเล่นและผู้โชคดีแล้วกลับเป็นฉบับร่าง)`);
+      await signal(tdb, 'round-updated', round.$id);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
     if (action === 'listPrizes') {
       const round = await getRoundOr404(tdb, body.roundId);
       const prizes = await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id), sdk.Query.orderAsc('sortOrder')]);

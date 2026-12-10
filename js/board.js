@@ -20,18 +20,24 @@ const els = {
   ticker: document.getElementById('board-ticker'),
   time: document.getElementById('board-time'),
   date: document.getElementById('board-date'),
-  flash: document.getElementById('board-flash')
+  flash: document.getElementById('board-flash'),
+  updated: document.getElementById('board-updated'),
+  exportCsv: document.getElementById('btn-export-csv'),
+  exportJson: document.getElementById('btn-export-json')
 };
 
 let lastWinnerId = undefined;
 let hasRendered = false;
 let refreshTimer = null;
+let lastWinners = [];
+let lastRound = null;
 
 const TH_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
 startClock();
 loadState(true);
 setupRealtime();
+setupExport();
 
 /* ---------------------- นาฬิกา ---------------------- */
 function startClock() {
@@ -64,6 +70,8 @@ async function loadState(initial = false) {
 function render(state, initial = false) {
   const r = state.round;
   if (!r) {
+    lastRound = null;
+    lastWinners = [];
     els.round.innerHTML = `<h2>ยังไม่มีรอบกิจกรรม</h2>`;
     els.stats.innerHTML = '';
     els.latest.innerHTML = `
@@ -74,11 +82,15 @@ function render(state, initial = false) {
       </div>`;
     els.winners.innerHTML = `<div class="bw-empty">ยังไม่มีผู้ได้รับรางวัล</div>`;
     setTicker('HR Star Gift · กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น');
+    markUpdated();
+    syncExportButtons();
     return;
   }
 
   const exhausted = r.status === 'PRIZES_EXHAUSTED' || r.remainingPrizes <= 0;
   const winners = state.winners || [];
+  lastRound = r;
+  lastWinners = winners;
   const latest = winners[0] || null;
   const fresh = hasRendered && latest && latest.id !== lastWinnerId;
 
@@ -179,6 +191,8 @@ function render(state, initial = false) {
 
   lastWinnerId = latest?.id || null;
   hasRendered = true;
+  markUpdated();
+  syncExportButtons();
 }
 
 function setTicker(text) {
@@ -199,4 +213,79 @@ function setupRealtime() {
     clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => loadState(false), 500);
   });
+}
+
+function markUpdated() {
+  if (!els.updated) return;
+  const now = new Date();
+  const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+  els.updated.textContent = `อัปเดตล่าสุด ${t}`;
+}
+
+function syncExportButtons() {
+  const has = lastWinners.length > 0;
+  if (els.exportCsv) els.exportCsv.disabled = !has;
+  if (els.exportJson) els.exportJson.disabled = !has;
+}
+
+function setupExport() {
+  els.exportCsv?.addEventListener('click', () => exportWinnersCSV());
+  els.exportJson?.addEventListener('click', () => exportWinnersJSON());
+}
+
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 800);
+}
+
+function csvCell(value) {
+  const s = String(value ?? '');
+  if (/[",\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
+
+function exportRows() {
+  return lastWinners.map((w, i) => ({
+    ลำดับ: i + 1,
+    ชื่อผู้ได้รับรางวัล: w.userName || '',
+    ของรางวัล: w.prizeTitle || '',
+    ลูกบอลหมายเลข: w.ballNumber ?? '',
+    วันเวลา: formatDate(w.wonAt),
+    รอบกิจกรรม: lastRound?.name || ''
+  }));
+}
+
+function exportWinnersCSV() {
+  const rows = exportRows();
+  if (!rows.length) return;
+  const headers = Object.keys(rows[0]);
+  const lines = [headers.join(',')].concat(rows.map((r) => headers.map((h) => csvCell(r[h])).join(',')));
+  // BOM for Excel Thai
+  const blob = new Blob(['\ufeff', lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const name = `hr-star-gift-winners-${safeStamp()}.csv`;
+  downloadBlob(name, blob);
+}
+
+function exportWinnersJSON() {
+  const rows = exportRows();
+  if (!rows.length) return;
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    round: lastRound ? { id: lastRound.id, name: lastRound.name, status: lastRound.status } : null,
+    winners: rows
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+  downloadBlob(`hr-star-gift-winners-${safeStamp()}.json`, blob);
+}
+
+function safeStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
 }

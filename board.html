@@ -58,7 +58,16 @@
         <aside class="board-side">
           <div class="board-side-head">
             <h2>ทำเนียบผู้โชคดี</h2>
-            <span class="live-chip"><span></span> LIVE</span>
+            <div class="board-side-head-actions">
+              <span class="live-chip"><span></span> LIVE</span>
+            </div>
+          </div>
+          <div class="board-export-bar">
+            <span class="board-updated" id="board-updated">อัปเดตล่าสุด —</span>
+            <div class="board-export-actions">
+              <button type="button" class="board-export-btn" id="btn-export-csv" title="ส่งออกรายชื่อผู้โชคดี (CSV)">CSV</button>
+              <button type="button" class="board-export-btn" id="btn-export-json" title="ส่งออกรายชื่อผู้โชคดี (JSON)">JSON</button>
+            </div>
           </div>
           <div class="board-winner-list" id="board-winners">
             <div class="loading-block" style="min-height:220px"><div class="spinner"></div></div>

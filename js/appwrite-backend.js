@@ -168,6 +168,10 @@ export const AppwriteBackend = {
     return adminAction({ action: 'cancelRound', roundId });
   },
 
+  async resetRound(roundId, confirmName) {
+    return adminAction({ action: 'resetRound', roundId, confirmName });
+  },
+
   async listPrizes(roundId) {
     return adminAction({ action: 'listPrizes', roundId });
   },
