@@ -508,7 +508,7 @@ export const DemoBackend = {
         || [...state.rounds].reverse().find((r) => r.status === 'READY' || r.status === 'DRAFT');
 
     if (!round) {
-      return { round: null, balls: [], prizes: [], winners: [], stats: null, serverTime: nowISO() };
+      return { round: null, balls: [], prizes: [], winners: [], players: [], stats: null, serverTime: nowISO() };
     }
     syncRoundCounters(state, round);
 
@@ -535,12 +535,27 @@ export const DemoBackend = {
       .map((w) => ({
         id: w.id,
         userName: w.userName,
+        userEmail: w.userEmail || '',
         avatarUrl: w.avatarUrl,
         prizeTitle: w.prizeTitle,
         prizeImageUrl: w.prizeImageUrl,
         ballNumber: w.ballNumber,
         wonAt: w.wonAt
       }));
+
+    const players = state.plays
+      .filter((p) => p.roundId === round.id)
+      .map((p) => {
+        const u = state.users.find((x) => x.id === p.userId) || {};
+        return {
+          userId: p.userId,
+          userName: u.name || '',
+          userEmail: u.email || '',
+          ballNumber: p.ballNumber,
+          playedAt: p.playedAt || null
+        };
+      })
+      .sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt));
 
     return {
       round: {
@@ -560,6 +575,7 @@ export const DemoBackend = {
       balls,
       prizes,
       winners,
+      players,
       stats: {
         remainingBalls: Math.max(0, round.totalBalls - round.openedBalls),
         remainingPrizes: Math.max(0, round.totalPrizes - round.awardedPrizes),

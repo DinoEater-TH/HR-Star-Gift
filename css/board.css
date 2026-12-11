@@ -25,7 +25,10 @@
   border-bottom: 1px solid rgba(255, 205, 100, 0.14);
   flex-wrap: wrap;
 }
-.board-brand { display: flex; align-items: center; gap: 14px; flex: none; }
+.board-brand { display: flex; align-items: center; gap: 14px; flex: none; text-decoration: none; color: inherit; }
+.board-brand:hover .board-logo { filter: drop-shadow(0 0 26px rgba(255, 180, 50, 0.85)); }
+.board-brand:hover h1 { filter: brightness(1.25); }
+.board-brand:focus-visible { outline: 2px solid var(--gold); outline-offset: 6px; border-radius: 12px; }
 .board-logo { width: clamp(44px, 4.4vw, 64px); filter: drop-shadow(0 0 20px rgba(255, 150, 30, 0.5)); }
 .board-brand h1 {
   font-family: var(--font-display);
@@ -52,6 +55,7 @@
 }
 .board-round h2 { font-family: var(--font-display); font-size: clamp(16px, 1.6vw, 24px); font-weight: 600; color: var(--ink-2); }
 .board-round .pill { font-size: clamp(10px, 0.9vw, 12px); }
+.board-countdown { display: block; width: 100%; margin-top: 2px; font-size: clamp(10px, 0.9vw, 13px); font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
 
 .board-clock { display: flex; align-items: center; gap: 14px; flex: none; margin-left: auto; }
 .bc-time { font-family: var(--font-display); font-size: clamp(20px, 2vw, 32px); font-weight: 700; color: var(--gold); line-height: 1; font-variant-numeric: tabular-nums; }
@@ -110,6 +114,27 @@
 .board-stat:nth-child(2) .bs-value { color: var(--orange-2); }
 .board-stat:nth-child(3) .bs-value { color: var(--ink); }
 .board-stat:nth-child(4) .bs-value { color: var(--ok); }
+button.board-stat {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, transform 0.2s, background 0.2s;
+}
+button.board-stat::before {
+  content: "ดูรายละเอียด →";
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 9px;
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+button.board-stat:hover { border-color: rgba(255, 190, 70, 0.55); transform: translateY(-2px); }
+button.board-stat:hover::before { opacity: 1; }
+button.board-stat:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ---------------------- Content ---------------------- */
 .board-content {

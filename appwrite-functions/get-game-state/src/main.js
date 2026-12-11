@@ -96,18 +96,31 @@ export default async function ({ req, res, log, error }) {
 
     if (!round) {
       return res.json({
-        round: null, balls: [], prizes: [], winners: [],
+        round: null, balls: [], prizes: [], winners: [], players: [],
         myPlay: null, myHistory: [], stats: null, isAdmin,
         serverTime: new Date().toISOString()
       });
     }
 
-    const [availableBalls, prizes, winners, plays] = await Promise.all([
+    const [availableBalls, prizes, winners, plays, users] = await Promise.all([
       listAll(tdb, 'balls', [sdk.Query.equal('roundId', round.$id), sdk.Query.equal('status', 'available'), sdk.Query.orderAsc('number')]),
       listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id), sdk.Query.orderAsc('sortOrder')]),
       listAll(tdb, 'winners', [sdk.Query.equal('roundId', round.$id), sdk.Query.orderDesc('wonAt')], 200),
-      listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)])
+      listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)]),
+      listAll(tdb, 'users', [], 500)
     ]);
+
+    const userById = new Map(users.map((u) => [u.$id, u]));
+    const players = plays.map((p) => {
+      const u = userById.get(p.userId) || {};
+      return {
+        userId: p.userId,
+        userName: u.name || '',
+        userEmail: u.email || '',
+        ballNumber: p.ballNumber,
+        playedAt: p.playedAt || null
+      };
+    }).sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt));
 
     const totalPrizes = prizes.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
     const awardedPrizes = prizes.reduce((s, p) => s + (Number(p.awarded) || 0), 0);
@@ -173,12 +186,14 @@ export default async function ({ req, res, log, error }) {
       winners: winners.map((w) => ({
         id: w.$id,
         userName: w.userName,
+        userEmail: w.userEmail || '',
         avatarUrl: w.avatarUrl || '',
         prizeTitle: w.prizeTitle,
         prizeImageUrl: w.prizeImageUrl || '',
         ballNumber: w.ballNumber,
         wonAt: w.wonAt
       })),
+      players,
       myPlay,
       myHistory,
       isAdmin,

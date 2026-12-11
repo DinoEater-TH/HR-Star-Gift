@@ -7,7 +7,7 @@ import { initShell, sound } from './app.js';
 import { Data } from './data.js';
 import {
   esc, formatNumber, orbSVG, prizeImage, formatDate, statusPill,
-  icon, hydrateIcons, avatarHTML
+  icon, hydrateIcons, avatarHTML, createModal
 } from './ui.js';
 
 initShell();
@@ -31,10 +31,13 @@ let hasRendered = false;
 let refreshTimer = null;
 let lastWinners = [];
 let lastRound = null;
+let currentRound = null;
+let currentState = null;
 
 const TH_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
 
 startClock();
+setInterval(tickCountdown, 1000);
 loadState(true);
 setupRealtime();
 setupExport();
@@ -50,10 +53,84 @@ function startClock() {
   setInterval(tick, 15000);
 }
 
+/* ---------------------- นับถอยหลังจบรอบ ---------------------- */
+function tickCountdown() {
+  const el = document.getElementById('board-countdown');
+  if (!el) return;
+  const r = currentRound;
+  if (!r || !r.endsAt) { el.textContent = ''; return; }
+  const diff = new Date(r.endsAt).getTime() - Date.now();
+  if (!Number.isFinite(diff)) { el.textContent = ''; return; }
+  if (diff <= 0) { el.textContent = 'รอบกิจกรรมสิ้นสุดแล้ว'; return; }
+  const s = Math.floor(diff / 1000);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const parts = [];
+  if (d) parts.push(`${d} วัน`);
+  if (h || d) parts.push(`${h} ชม.`);
+  if (m || h || d) parts.push(`${m} นาที`);
+  parts.push(`${sec} วินาที`);
+  el.textContent = `หมดเวลาในอีก ${parts.join(' ')}`;
+}
+
+/* ---------------------- รายละเอียดจากการ์ดสถิติ ---------------------- */
+function showStatModal(kind) {
+  const state = currentState;
+  if (!state || !state.round) return;
+  if (kind === 'prizes') {
+    const prizes = (state.prizes || []).filter((p) => Number(p.remaining) > 0);
+    const body = prizes.length ? `
+      <div class="round-form-grid">${prizes.map((p) => `
+        <div class="prize-admin-row">
+          <span class="par-img">${prizeImage(p)}</span>
+          <div class="par-main"><div class="par-title">${esc(p.title)}</div><div class="par-desc">${esc(p.description || '—')}</div></div>
+          <div class="par-stats">
+            <div class="par-stat"><div class="psl">คงเหลือ</div><div class="psv gold">${formatNumber(p.remaining)}</div></div>
+            <div class="par-stat"><div class="psl">แจกแล้ว</div><div class="psv">${formatNumber(p.awarded)}</div></div>
+          </div>
+        </div>`).join('')}</div>`
+      : '<div class="admin-empty" style="border:0;padding:20px">ไม่มีรางวัลคงเหลือในรอบนี้</div>';
+    createModal({ title: 'รางวัลคงเหลือ', subtitle: state.round.name, size: 'wide', body });
+    return;
+  }
+  if (kind === 'players') {
+    const players = state.players || [];
+    const body = players.length ? `
+      <table class="data-table"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>ลูกบอล</th><th>เวลา</th></tr></thead><tbody>
+      ${players.map((p) => `<tr>
+        <td>${esc(p.userName || '—')}</td>
+        <td>${esc(p.userEmail || '—')}</td>
+        <td>${esc(String(p.ballNumber ?? '—'))}</td>
+        <td>${esc(p.playedAt ? formatDate(p.playedAt) : '—')}</td>
+      </tr>`).join('')}
+      </tbody></table>`
+      : '<div class="admin-empty" style="border:0;padding:20px">ยังไม่มีผู้เข้าร่วมในรอบนี้</div>';
+    createModal({ title: 'ผู้เข้าร่วมกิจกรรม', subtitle: `${formatNumber(players.length)} คน · ${state.round.name}`, size: 'wide', body });
+    return;
+  }
+  if (kind === 'winners') {
+    const winners = state.winners || [];
+    const body = winners.length ? `
+      <table class="data-table"><thead><tr><th>ชื่อ</th><th>อีเมล</th><th>รางวัล</th><th>ลูกบอล</th></tr></thead><tbody>
+      ${winners.map((w) => `<tr>
+        <td>${esc(w.userName || '—')}</td>
+        <td>${esc(w.userEmail || '—')}</td>
+        <td>${esc(w.prizeTitle || '—')}</td>
+        <td>${esc(String(w.ballNumber ?? '—'))}</td>
+      </tr>`).join('')}
+      </tbody></table>`
+      : '<div class="admin-empty" style="border:0;padding:20px">ยังไม่มีผู้โชคดีในรอบนี้</div>';
+    createModal({ title: 'รายชื่อผู้โชคดี', subtitle: `${formatNumber(winners.length)} คน · ${state.round.name}`, size: 'wide', body });
+  }
+}
+
 /* ---------------------- โหลด / เรนเดอร์ ---------------------- */
 async function loadState(initial = false) {
   try {
     const state = await Data.getPublicGameState();
+    currentState = state;
     render(state, initial);
   } catch (err) {
     console.error(err);
@@ -69,6 +146,7 @@ async function loadState(initial = false) {
 
 function render(state, initial = false) {
   const r = state.round;
+  currentRound = r;
   if (!r) {
     lastRound = null;
     lastWinners = [];
@@ -97,7 +175,9 @@ function render(state, initial = false) {
   els.round.innerHTML = `
     ${statusPill(r.status)}
     <h2>${esc(r.name)}</h2>
-    <span class="muted" style="font-size:11.5px">${esc(formatDate(r.startsAt, { withTime: false }))}${r.endsAt ? ` – ${esc(formatDate(r.endsAt, { withTime: false }))}` : ''}</span>`;
+    <span class="muted" style="font-size:11.5px">${esc(formatDate(r.startsAt, { withTime: false }))}${r.endsAt ? ` – ${esc(formatDate(r.endsAt))}` : ''}</span>
+    ${r.endsAt ? `<span class="board-countdown" id="board-countdown"></span>` : ''}`;
+  tickCountdown();
 
   els.stats.innerHTML = `
     <div class="board-stat">
@@ -107,27 +187,30 @@ function render(state, initial = false) {
         <div class="bs-value">${formatNumber(exhausted ? 0 : state.stats.remainingBalls)}<small>ลูก</small></div>
       </div>
     </div>
-    <div class="board-stat">
+    <button type="button" class="board-stat" data-stat="prizes" title="ดูรางวัลที่เหลือ">
       <span class="bs-icon">${icon('gift')}</span>
       <div>
         <div class="bs-label">รางวัลคงเหลือ</div>
         <div class="bs-value">${formatNumber(state.stats.remainingPrizes)}<small>ชิ้น</small></div>
       </div>
-    </div>
-    <div class="board-stat">
+    </button>
+    <button type="button" class="board-stat" data-stat="players" title="ดูชื่อและอีเมลผู้เข้าร่วม">
       <span class="bs-icon">${icon('users')}</span>
       <div>
         <div class="bs-label">ผู้เข้าร่วมกิจกรรม</div>
         <div class="bs-value">${formatNumber(state.stats.players)}<small>คน</small></div>
       </div>
-    </div>
-    <div class="board-stat">
+    </button>
+    <button type="button" class="board-stat" data-stat="winners" title="ดูรายชื่อและอีเมลผู้โชคดี">
       <span class="bs-icon">${icon('crown')}</span>
       <div>
         <div class="bs-label">ผู้โชคดี</div>
         <div class="bs-value">${formatNumber(state.stats.winners)}<small>คน</small></div>
       </div>
-    </div>`;
+    </button>`;
+  els.stats.querySelectorAll('[data-stat]').forEach((btn) => {
+    btn.addEventListener('click', () => showStatModal(btn.dataset.stat));
+  });
 
   if (exhausted) {
     els.latest.classList.remove('has-winner');
