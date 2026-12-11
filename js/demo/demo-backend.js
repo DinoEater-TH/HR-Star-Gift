@@ -498,17 +498,31 @@ export const DemoBackend = {
   },
 
   /* ---------- player ---------- */
-  async getPublicGameState(roundId = null) {
+  async getPublicGameState(roundId = null, joinToken = null) {
     await delay(160);
     const state = readState();
-    const round = roundId
-      ? state.rounds.find((r) => r.id === roundId)
-      : [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PAUSED')
-        || [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED')
-        || [...state.rounds].reverse().find((r) => r.status === 'READY' || r.status === 'DRAFT');
+    let round = null;
+    let joinError = null;
+
+    if (joinToken) {
+      round = state.rounds.find((r) => r.joinToken && r.joinToken === joinToken) || null;
+      if (!round) {
+        joinError = { code: 'INVALID', message: 'ลิงก์ QR นี้ถูกปิดใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ' };
+      } else if (round.status === 'COMPLETED') {
+        joinError = { code: 'CLOSED', message: `กิจกรรม "${round.name}" ปิดแล้ว`, roundName: round.name };
+        round = null;
+      }
+    }
+    if (!round && !joinError) {
+      round = roundId
+        ? state.rounds.find((r) => r.id === roundId)
+        : [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' || r.status === 'PAUSED')
+          || [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED')
+          || [...state.rounds].reverse().find((r) => r.status === 'READY' || r.status === 'DRAFT');
+    }
 
     if (!round) {
-      return { round: null, balls: [], prizes: [], winners: [], players: [], stats: null, serverTime: nowISO() };
+      return { round: null, balls: [], prizes: [], winners: [], players: [], stats: null, joinError, serverTime: nowISO() };
     }
     syncRoundCounters(state, round);
 
@@ -586,11 +600,11 @@ export const DemoBackend = {
     };
   },
 
-  async getPlayerState() {
+  async getPlayerState(joinToken = null) {
     await delay(140);
     const session = getSessionSync();
     const state = readState();
-    const base = await this.getPublicGameState();
+    const base = await this.getPublicGameState(null, joinToken);
     if (!base.round) return { ...base, session, myPlay: null, myHistory: [] };
     const myPlay = session
       ? state.plays.find((p) => p.roundId === base.round.id && p.userId === session.user.id)
@@ -1121,6 +1135,35 @@ export const DemoBackend = {
     round.completedAt = null;
     round.updatedAt = nowISO();
     audit(state, 'ROUND_RESET', `รีเซ็ตรอบ "${round.name}" (ล้างผลการเล่นและผู้โชคดีแล้วกลับเป็นฉบับร่าง)`);
+    writeState(state, { type: 'round-updated', detail: { roundId } });
+    return clone(round);
+  },
+
+  async enableRoundJoin(roundId) {
+    await delay(220);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    if (round.status === 'COMPLETED') throw error('ROUND_LOCKED', 'รอบนี้ปิดแล้ว ไม่สามารถสร้าง QR เข้าร่วมได้');
+    round.joinToken = uid('join');
+    round.updatedAt = nowISO();
+    audit(state, 'ROUND_QR_ENABLED', `สร้าง QR เข้าร่วมกิจกรรมรอบ "${round.name}"`);
+    writeState(state, { type: 'round-updated', detail: { roundId } });
+    return clone(round);
+  },
+
+  async disableRoundJoin(roundId) {
+    await delay(220);
+    const session = getSessionSync();
+    if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
+    const state = readState();
+    const round = state.rounds.find((r) => r.id === roundId);
+    if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
+    round.joinToken = null;
+    round.updatedAt = nowISO();
+    audit(state, 'ROUND_QR_DISABLED', `ปิด QR เข้าร่วมกิจกรรมรอบ "${round.name}"`);
     writeState(state, { type: 'round-updated', detail: { roundId } });
     return clone(round);
   },

@@ -4,7 +4,7 @@
    หมายเหตุ: ไม่แคชข้อมูลจาก Appwrite (คนละโดเมน) และไม่แคชคำขอ POST
    ============================================================ */
 
-const CACHE_VERSION = 'hrsg-cache-v1.0.14';
+const CACHE_VERSION = 'hrsg-cache-v1.0.15';
 const PRECACHE = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const PRECACHE = [
   './js/admin.js',
   './js/board.js',
   './js/image-utils.js',
+  './js/vendor/qrcode-generator.js',
   './js/demo/demo-backend.js',
   './assets/images/logo.svg',
   './assets/icons/icon.svg',

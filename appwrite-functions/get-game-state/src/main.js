@@ -44,6 +44,7 @@ export default async function ({ req, res, log, error }) {
     const tdb = serverTables(req);
     const body = req.bodyJson || {};
     const requestedRoundId = body.roundId || req.query?.roundId || null;
+    const joinToken = String(body.joinToken || req.query?.joinToken || '').trim();
 
     /* ผู้ใช้ (ถ้ามี) สำหรับ myPlay/myHistory/isAdmin — ใช้รหัสจากส่วนหัวที่ระบบแนบให้ก่อน */
     let me = null;
@@ -76,12 +77,33 @@ export default async function ({ req, res, log, error }) {
       } catch { /* ไม่ทราบสิทธิ์ -> ถือว่าไม่ใช่แอดมินฝั่งแสดงผล (เซิร์ฟเวอร์ยังบังคับสิทธิ์อยู่ดี) */ }
     }
 
-    /* เลือกรอบ: ที่ระบุ > ACTIVE > รางวัลหมดล่าสุด > ล่าสุด */
+    /* เลือกรอบ: QR เข้าร่วม > ที่ระบุ > ACTIVE > รางวัลหมดล่าสุด > ล่าสุด */
     let round = null;
-    if (requestedRoundId) {
+    let joinError = null;
+
+    if (joinToken) {
+      if (!/^[A-Za-z0-9_-]{16,64}$/.test(joinToken)) {
+        joinError = { code: 'INVALID', message: 'ลิงก์ QR นี้ไม่ถูกต้อง กรุณาสแกนจากผู้ดูแลระบบอีกครั้ง' };
+      } else {
+        const found = await tdb.listRows(DB, 'rounds', [sdk.Query.equal('joinToken', joinToken), sdk.Query.limit(1)]);
+        round = (found.rows || [])[0] || null;
+        if (!round) {
+          joinError = { code: 'INVALID', message: 'ลิงก์ QR นี้ถูกปิดใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ' };
+        } else if (round.status === 'COMPLETED') {
+          joinError = {
+            code: 'CLOSED',
+            message: `กิจกรรม "${round.name}" ปิดแล้ว`,
+            roundName: round.name
+          };
+          round = null;
+        }
+      }
+    }
+
+    if (!round && !joinError && requestedRoundId) {
       try { round = await tdb.getRow(DB, 'rounds', requestedRoundId); } catch { round = null; }
     }
-    if (!round) {
+    if (!round && !joinError) {
       const all = await listAll(tdb, 'rounds', [], 100);
       all.sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt));
       round =
@@ -98,6 +120,7 @@ export default async function ({ req, res, log, error }) {
       return res.json({
         round: null, balls: [], prizes: [], winners: [], players: [],
         myPlay: null, myHistory: [], stats: null, isAdmin,
+        joinError,
         serverTime: new Date().toISOString()
       });
     }

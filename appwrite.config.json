@@ -64,10 +64,12 @@
         { "key": "startsAt", "type": "datetime", "required": false, "array": false, "default": null },
         { "key": "endsAt", "type": "datetime", "required": false, "array": false, "default": null },
         { "key": "startedAt", "type": "datetime", "required": false, "array": false, "default": null },
-        { "key": "completedAt", "type": "datetime", "required": false, "array": false, "default": null }
+        { "key": "completedAt", "type": "datetime", "required": false, "array": false, "default": null },
+        { "key": "joinToken", "type": "varchar", "size": 64, "required": false, "array": false, "default": null }
       ],
       "indexes": [
-        { "key": "status", "type": "key", "columns": ["status"], "orders": ["ASC"] }
+        { "key": "status", "type": "key", "columns": ["status"], "orders": ["ASC"] },
+        { "key": "join_token", "type": "key", "columns": ["joinToken"], "orders": ["ASC"] }
       ]
     },
     {

@@ -6,6 +6,7 @@
 
 import * as sdk from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
+import { randomBytes } from 'node:crypto';
 import { signal } from './signal.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
@@ -138,6 +139,7 @@ const mapRound = (r) => r ? {
   totalPrizes: r.totalPrizes, awardedPrizes: r.awardedPrizes,
   startsAt: r.startsAt || null, endsAt: r.endsAt || null,
   startedAt: r.startedAt || null, completedAt: r.completedAt || null,
+  joinEnabled: !!r.joinToken, joinToken: r.joinToken || null,
   createdAt: r.$createdAt, updatedAt: r.$updatedAt
 } : null;
 const mapPrize = (p) => ({
@@ -339,6 +341,27 @@ export default async function ({ req, res, log, error }) {
       await syncRoundTotals(tdb, round.$id);
       await audit(tdb, email, 'ROUND_RESET', `รีเซ็ตรอบ "${round.name}" (ล้างผลการเล่นและผู้โชคดีแล้วกลับเป็นฉบับร่าง)`);
       await signal(tdb, 'round-updated', round.$id);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
+    /* ---------- QR เข้าร่วมกิจกรรม (ไม่บังคับ) ----------
+       สร้างลิงก์/คิวอาร์โค้ดเฉพาะรอบ เพื่อให้ผู้เล่นสแกนแล้วเข้าหน้ารอบนั้นได้ทันที
+       ตัวคิวอาร์ไม่ให้สิทธิ์พิเศษ: ผู้เล่นยังต้องล็อกอิน Google และผ่านเงื่อนไขสิทธิ์ตามปกติ */
+    if (action === 'enableRoundJoin') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      if (round.status === 'COMPLETED') {
+        throw httpError(409, 'ROUND_LOCKED', 'รอบนี้ปิดแล้ว ไม่สามารถสร้าง QR เข้าร่วมได้');
+      }
+      const token = randomBytes(24).toString('base64url');
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, { joinToken: token });
+      await audit(tdb, email, 'ROUND_QR_ENABLED', `สร้าง QR เข้าร่วมกิจกรรมรอบ "${round.name}"`);
+      return res.json({ ok: true, data: mapRound(updated) });
+    }
+
+    if (action === 'disableRoundJoin') {
+      const round = await getRoundOr404(tdb, body.roundId);
+      const updated = await tdb.updateRow(DB, 'rounds', round.$id, { joinToken: null });
+      await audit(tdb, email, 'ROUND_QR_DISABLED', `ปิด QR เข้าร่วมกิจกรรมรอบ "${round.name}"`);
       return res.json({ ok: true, data: mapRound(updated) });
     }
 

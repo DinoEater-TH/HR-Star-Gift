@@ -26,6 +26,9 @@ const els = {
   confetti: document.getElementById('fx-confetti')
 };
 
+/** ลิงก์จาก QR ประจำรอบ (ถ้ามี) — ใช้เลือกรอบให้ตรงกับกิจกรรมที่สแกน */
+const joinToken = (new URLSearchParams(window.location.search).get('join') || '').trim();
+
 let session = null;
 let state = null;
 let busy = false;
@@ -74,7 +77,7 @@ async function boot() {
 /* ---------------------- โหลดข้อมูล ---------------------- */
 async function loadState({ toastError = true } = {}) {
   try {
-    state = await Data.getPlayerState();
+    state = await Data.getPlayerState(joinToken || null);
     renderAll();
   } catch (err) {
     console.error(err);
@@ -106,6 +109,7 @@ function renderAll() {
 
   renderStatus(user, used);
 
+  if (state?.joinError) return renderJoinError(state.joinError);
   if (!r) return renderNoRound();
 
   const exhausted = r.status === 'PRIZES_EXHAUSTED' || r.remainingPrizes <= 0;
@@ -151,6 +155,7 @@ function renderStatus(user, used) {
           <div class="ph-tags">
             <span class="ph-tag gold">${icon('user')} ผู้เล่น</span>
             ${r ? `<span class="ph-tag">${icon('calendar')} ${esc(r.name)}</span>` : ''}
+            ${joinToken && r ? `<span class="ph-tag">${icon('qr')} เข้าร่วมผ่าน QR</span>` : ''}
             ${r ? statusPill(r.status) : ''}
           </div>
         </div>
@@ -170,6 +175,24 @@ function renderStatus(user, used) {
         </div>
       </div>
     </div>`;
+}
+
+function renderJoinError(joinError) {
+  els.panel.innerHTML = `
+    <div class="notice-banner notice-banner--exhausted">
+      <div class="nb-icon">${icon('alert')}</div>
+      <div>
+        <h3>${esc(joinError?.code === 'CLOSED' ? 'กิจกรรมนี้ปิดแล้ว' : 'ลิงก์ QR ไม่พร้อมใช้งาน')}</h3>
+        <p>${esc(joinError?.message || 'ลิงก์นี้ไม่ถูกต้องหรือถูกปิดใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ')}</p>
+      </div>
+    </div>
+    <div class="empty-play">
+      <div class="ep-icon">${icon('home')}</div>
+      <p class="muted">คุณยังสามารถกลับไปหน้าแรกเพื่อดูกิจกรรมที่เปิดอยู่ได้</p>
+      <a class="btn btn-ghost btn-sm mt-16" href="index.html">กลับหน้าแรก</a>
+    </div>`;
+  els.history.innerHTML = '';
+  if (els.sidePrizes) els.sidePrizes.classList.add('hidden');
 }
 
 function renderNoRound() {

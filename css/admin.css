@@ -486,6 +486,52 @@
 }
 .form-section-title:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 
+/* ---------------------- QR เข้าร่วมกิจกรรม ---------------------- */
+.qr-panel {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 22px;
+  align-items: start;
+}
+.qr-code {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.qr-code svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.qr-info { min-width: 0; display: grid; gap: 12px; align-content: start; }
+.qr-info-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qr-info .form-note { margin: 0; }
+.qr-label {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-2);
+}
+.qr-link { display: flex; gap: 8px; align-items: center; }
+.qr-link .input { flex: 1; min-width: 0; font-size: 12.5px; }
+.qr-link .btn { flex: none; }
+.modal-backdrop--qr .modal-foot { flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 720px) {
+  .qr-panel { grid-template-columns: 1fr; }
+  .qr-code { max-width: 300px; margin: 0 auto; }
+  .qr-link { flex-wrap: wrap; }
+  .qr-link .btn { width: 100%; justify-content: center; }
+}
+
 /* ---------------------- Responsive ---------------------- */
 @media (max-width: 1180px) {
   .dash-grid { grid-template-columns: 1fr; }

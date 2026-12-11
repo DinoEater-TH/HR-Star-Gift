@@ -90,12 +90,15 @@ export const AppwriteBackend = {
     sessionCache = null;
   },
 
-  async getPublicGameState(roundId = null) {
-    return exec('get-game-state', roundId ? { roundId } : {});
+  async getPublicGameState(roundId = null, joinToken = null) {
+    const payload = {};
+    if (roundId) payload.roundId = roundId;
+    if (joinToken) payload.joinToken = joinToken;
+    return exec('get-game-state', payload);
   },
 
-  async getPlayerState() {
-    const base = await exec('get-game-state', {});
+  async getPlayerState(joinToken = null) {
+    const base = await exec('get-game-state', joinToken ? { joinToken } : {});
     const session = await this.getSession().catch(() => null);
     return { ...base, session };
   },
@@ -170,6 +173,14 @@ export const AppwriteBackend = {
 
   async resetRound(roundId, confirmName) {
     return adminAction({ action: 'resetRound', roundId, confirmName });
+  },
+
+  async enableRoundJoin(roundId) {
+    return adminAction({ action: 'enableRoundJoin', roundId });
+  },
+
+  async disableRoundJoin(roundId) {
+    return adminAction({ action: 'disableRoundJoin', roundId });
   },
 
   async listPrizes(roundId) {

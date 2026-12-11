@@ -14,6 +14,7 @@ import {
   debounce
 } from './ui.js';
 import { shrinkImage } from './image-utils.js';
+import qrcode from './vendor/qrcode-generator.js';
 
 initShell();
 
@@ -302,6 +303,12 @@ async function renderDashboard(seq) {
 /* ============================================================
    ROUNDS
    ============================================================ */
+function qrActionButton(r) {
+  if (r.status === 'COMPLETED') return '';
+  const label = r.joinEnabled ? 'QR เข้าร่วม' : 'สร้าง QR';
+  return `<button type="button" class="btn btn-ghost btn-sm" data-act="qr" data-id="${esc(r.id)}" title="สร้าง/ดูคิวอาร์โค้ดสำหรับเข้าร่วมกิจกรรมรอบนี้">${icon('qr')} ${label}</button>`;
+}
+
 async function renderRounds(seq) {
   rounds = await Data.listRounds();
   if (seq !== navSeq) return;
@@ -383,6 +390,7 @@ async function renderRounds(seq) {
             <button type="button" class="btn btn-ghost btn-sm" data-act="new-round">${icon('plus')} สร้างรอบใหม่</button>
             <button type="button" class="btn btn-danger btn-sm" data-act="reset" data-id="${esc(r.id)}">${icon('refresh')} รีเซ็ตรอบนี้</button>
           `}
+          ${qrActionButton(r)}
         </div>
       </article>`;
   }).join('');
@@ -427,9 +435,228 @@ async function renderRounds(seq) {
       if (act === 'resume') resumeRoundFlow(id);
       if (act === 'cancel') cancelRoundFlow(id);
       if (act === 'reset') resetRoundFlow(id);
+      if (act === 'qr') openRoundQr(id);
       if (act === 'new-round') beginNewRound();
     });
   });
+}
+
+/* ============================================================
+   QR เข้าร่วมกิจกรรม (ไม่บังคับ) — ลิงก์ลัดไปยังรอบที่กำหนด
+   ============================================================ */
+function roundJoinUrl(token) {
+  const url = new URL('player.html', window.location.href);
+  url.searchParams.set('join', token);
+  return url.href;
+}
+
+function syncRound(updated) {
+  const i = rounds.findIndex((r) => r.id === updated?.id);
+  if (i >= 0) rounds[i] = { ...rounds[i], ...updated };
+}
+
+function qrSvgMarkup(text) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text, 'Byte');
+  qr.make();
+  return qr.createSvgTag({ cellSize: 8, margin: 4, scalable: true });
+}
+
+async function openRoundQr(roundId) {
+  let round = rounds.find((r) => r.id === roundId) || null;
+  if (!round) {
+    try {
+      rounds = await Data.listRounds();
+      round = rounds.find((r) => r.id === roundId) || null;
+    } catch (err) {
+      toast(friendlyError(err), 'error');
+      return;
+    }
+  }
+  if (!round) { toast('ไม่พบรอบกิจกรรม', 'error'); return; }
+
+  if (!round.joinEnabled || !round.joinToken) {
+    try {
+      const updated = await Data.enableRoundJoin(round.id);
+      syncRound(updated);
+      toast(`สร้าง QR สำหรับรอบ "${updated.name}" แล้ว`, 'success');
+      go('rounds', true);
+      showRoundQrModal(updated);
+    } catch (err) {
+      toast(friendlyError(err), 'error', 'สร้าง QR ไม่สำเร็จ');
+    }
+    return;
+  }
+  showRoundQrModal(round);
+}
+
+function showRoundQrModal(round) {
+  const token = round.joinToken;
+  const url = roundJoinUrl(token);
+  const svg = qrSvgMarkup(url);
+
+  const m = createModal({
+    title: 'QR เข้าร่วมกิจกรรม',
+    subtitle: round.name,
+    size: 'wide',
+    body: `
+      <div class="qr-panel">
+        <div class="qr-code" id="qr-code">${svg}</div>
+        <div class="qr-info">
+          <div class="qr-info-head">
+            ${statusPill(round.status)}
+            <span class="pill pill--active">เปิดใช้งาน</span>
+          </div>
+          <p class="form-note" style="margin-top:0">
+            ให้ผู้เข้าร่วมสแกนคิวอาร์นี้เพื่อเปิดหน้ารอบกิจกรรมนี้โดยตรง
+            เหมาะสำหรับแสดงบนจอหรือพิมพ์แจกในงาน
+          </p>
+          <label class="qr-label" for="qr-url">ลิงก์เข้าร่วมกิจกรรม</label>
+          <div class="qr-link">
+            <input class="input" id="qr-url" type="text" readonly value="${esc(url)}">
+            <button type="button" class="btn btn-ghost btn-sm" id="qr-copy">${icon('copy')} คัดลอก</button>
+          </div>
+          <p class="form-note">
+            QR นี้เป็นเพียงทางลัดสำหรับรอบนี้ — ผู้เล่นยังต้องเข้าสู่ระบบด้วย Google
+            และต้องผ่านเงื่อนไขสิทธิ์การเข้าเล่นตามปกติ (ไม่ได้ให้สิทธิ์พิเศษเพิ่มเติม)
+            ผู้ดูแลสามารถปิดหรือสร้างลิงก์ใหม่ได้ทุกเมื่อ
+          </p>
+        </div>
+      </div>`,
+    footer: `
+      <button type="button" class="btn btn-danger btn-sm" id="qr-disable">${icon('close')} ปิดใช้งาน QR</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="qr-regenerate">${icon('refresh')} สร้างลิงก์ใหม่</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="qr-print">${icon('printer')} พิมพ์</button>
+      <button type="button" class="btn btn-primary btn-sm" id="qr-download">${icon('download')} ดาวน์โหลด PNG</button>`
+  });
+  m.el.classList.add('modal-backdrop--qr');
+  hydrateIcons(m.modal);
+
+  m.modal.querySelector('#qr-copy')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast('คัดลอกลิงก์แล้ว', 'success');
+    } catch {
+      const input = m.modal.querySelector('#qr-url');
+      input?.select();
+      try { document.execCommand('copy'); toast('คัดลอกลิงก์แล้ว', 'success'); }
+      catch { toast('คัดลอกไม่สำเร็จ กรุณากดเลือกข้อความแล้วคัดลอกเอง', 'error'); }
+    }
+  });
+
+  m.modal.querySelector('#qr-download')?.addEventListener('click', () => downloadQrPng(round, url));
+  m.modal.querySelector('#qr-print')?.addEventListener('click', () => printRoundQr(round, url));
+
+  m.modal.querySelector('#qr-disable')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'ปิดใช้งาน QR เข้าร่วม',
+      message: `ต้องการปิด QR ของรอบ "${esc(round.name)}" หรือไม่?<br>ผู้ที่สแกนลิงก์เดิมจะเข้าร่วมไม่ได้อีก จนกว่าจะสร้าง QR ใหม่`,
+      confirmText: 'ปิดใช้งาน',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      const updated = await Data.disableRoundJoin(round.id);
+      syncRound(updated);
+      m.close();
+      toast('ปิดใช้งาน QR แล้ว', 'success');
+      go('rounds', true);
+    } catch (err) {
+      toast(friendlyError(err), 'error', 'ปิดใช้งาน QR ไม่สำเร็จ');
+    }
+  });
+
+  m.modal.querySelector('#qr-regenerate')?.addEventListener('click', async () => {
+    const ok = await confirmDialog({
+      title: 'สร้างลิงก์ QR ใหม่',
+      message: 'ลิงก์และ QR เดิมจะใช้ไม่ได้ทันที<br>ต้องการสร้างลิงก์ใหม่สำหรับรอบนี้หรือไม่?',
+      confirmText: 'สร้างใหม่',
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      const updated = await Data.enableRoundJoin(round.id);
+      syncRound(updated);
+      m.close();
+      toast('สร้างลิงก์ QR ใหม่แล้ว', 'success');
+      go('rounds', true);
+      setTimeout(() => showRoundQrModal(updated), 280);
+    } catch (err) {
+      toast(friendlyError(err), 'error', 'สร้างลิงก์ใหม่ไม่สำเร็จ');
+    }
+  });
+}
+
+function qrCanvas(text, target = 1024) {
+  const qr = qrcode(0, 'M');
+  qr.addData(text, 'Byte');
+  qr.make();
+  const count = qr.getModuleCount();
+  const margin = 4;
+  const total = count + margin * 2;
+  const scale = Math.max(2, Math.floor(target / total));
+  const px = total * scale;
+  const canvas = document.createElement('canvas');
+  canvas.width = px;
+  canvas.height = px;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, px, px);
+  ctx.fillStyle = '#000000';
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+    }
+  }
+  return canvas;
+}
+
+function safeFilePart(text) {
+  return String(text || 'round').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '-').slice(0, 60) || 'round';
+}
+
+function downloadQrPng(round, url) {
+  try {
+    const canvas = qrCanvas(url, 1024);
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `HR-Star-Gift-QR-${safeFilePart(round.name)}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('ดาวน์โหลด QR แล้ว', 'success');
+  } catch (err) {
+    console.error(err);
+    toast('ดาวน์โหลด QR ไม่สำเร็จ กรุณาลองใหม่', 'error');
+  }
+}
+
+function printRoundQr(round, url) {
+  const svg = qrSvgMarkup(url);
+  const w = window.open('', '_blank', 'width=560,height=760');
+  if (!w) {
+    toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ — กรุณาดาวน์โหลด PNG แล้วพิมพ์แทน', 'error');
+    return;
+  }
+  w.document.open();
+  w.document.write(`<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><title>QR — ${esc(round.name)}</title>
+<style>
+  body{font-family:"Sarabun","Noto Sans Thai",system-ui,sans-serif;margin:0;padding:32px;text-align:center;color:#111}
+  h1{font-size:22px;margin:0 0 4px}
+  p{margin:4px 0;color:#444;font-size:13px;word-break:break-all}
+  .qr{width:340px;margin:20px auto}
+  .qr svg{width:100%;height:auto;display:block}
+  .hint{margin-top:16px;font-size:14px;color:#111}
+</style></head><body>
+  <h1>${esc(round.name)}</h1>
+  <p>สแกนเพื่อเข้าร่วมกิจกรรม HR Star Gift</p>
+  <div class="qr">${svg}</div>
+  <p>${esc(url)}</p>
+  <p class="hint">เข้าสู่ระบบด้วยบัญชี Google เพื่อร่วมกิจกรรม</p>
+</body></html>`);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch { /* ผู้ใช้สั่งพิมพ์เองได้ */ } }, 400);
 }
 
 async function beginNewRound() {
