@@ -8,6 +8,7 @@ import * as sdk from 'node-appwrite';
 import { InputFile } from 'node-appwrite/file';
 import { randomBytes } from 'node:crypto';
 import { signal } from './signal.js';
+import { planPrizeBallAdjust } from './prize-balls.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -374,7 +375,14 @@ export default async function ({ req, res, log, error }) {
 
     if (action === 'savePrize') {
       const round = await getRoundOr404(tdb, body.roundId);
-      if (round.status !== 'DRAFT') throw httpError(409, 'ROUND_LOCKED', 'เพิ่ม/แก้ไขรางวัลได้เฉพาะรอบฉบับร่าง (DRAFT) เท่านั้น');
+      const isPaused = round.status === 'PAUSED';
+      if (round.status !== 'DRAFT' && !isPaused) {
+        throw httpError(409, 'ROUND_LOCKED', 'เพิ่ม/แก้ไขรางวัลได้เฉพาะรอบฉบับร่าง (DRAFT) หรือระหว่างหยุดชั่วคราว (PAUSED) เท่านั้น');
+      }
+      /* โหมดฉุกเฉินแก้ได้เฉพาะรางวัลที่มีอยู่ — เพิ่มรายการใหม่กลางงานไม่ได้ */
+      if (isPaused && !body.id) {
+        throw httpError(409, 'ROUND_LOCKED', 'ระหว่างกิจกรรมแก้ไขได้เฉพาะรางวัลที่มีอยู่แล้ว ไม่สามารถเพิ่มรางวัลใหม่ได้');
+      }
       const title = String(body.title || '').trim();
       if (title.length < 2) throw httpError(400, 'VALIDATION', 'กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร');
       if (title.length > 120) throw httpError(400, 'VALIDATION', 'ชื่อรางวัลยาวเกินไป (สูงสุด 120 ตัวอักษร)');
@@ -417,11 +425,40 @@ export default async function ({ req, res, log, error }) {
         catch { throw httpError(404, 'NOT_FOUND', 'ไม่พบของรางวัล'); }
         if (prize.roundId !== round.$id) throw httpError(400, 'VALIDATION', 'ของรางวัลนี้ไม่ได้อยู่ในรอบที่ระบุ');
         if (prize.awarded > qty) throw httpError(400, 'VALIDATION', 'จำนวนรางวัลต้องไม่น้อยกว่าจำนวนที่แจกไปแล้ว');
+
+        /* โหมดฉุกเฉิน: จำนวนรางวัลผูกกับลูกบอลที่ยังไม่เปิด ต้องขยับให้ตรงกันก่อนบันทึก */
+        let ballPlan = null;
+        if (isPaused) {
+          const delta = qty - (Number(prize.quantity) || 0);
+          if (delta !== 0) {
+            const availableBalls = await listAll(tdb, 'balls', [
+              sdk.Query.equal('roundId', round.$id),
+              sdk.Query.equal('status', 'available')
+            ]);
+            ballPlan = planPrizeBallAdjust({ availableBalls, prizeId: prize.$id, delta });
+            if (!ballPlan.ok) {
+              throw httpError(409, 'ROUND_LOCKED', delta > 0
+                ? `เพิ่มจำนวนได้อีกไม่เกิน ${ballPlan.limit} ชิ้น เพราะเหลือลูกบอลว่างที่ยังไม่เปิดเพียง ${ballPlan.limit} ลูก`
+                : 'ไม่สามารถลดจำนวนได้ เพราะลูกบอลที่ผูกกับรางวัลนี้ถูกเปิดไปแล้ว');
+            }
+          }
+        }
+
         saved = await tdb.updateRow(DB, 'prizes', prize.$id, { title, description, imageUrl, quantity: qty });
-        if (prize.imageUrl && prize.imageUrl !== imageUrl) {
+        for (const ballId of ballPlan?.assign || []) {
+          await tdb.updateRow(DB, 'balls', ballId, { prizeId: prize.$id });
+        }
+        for (const ballId of ballPlan?.clear || []) {
+          await tdb.updateRow(DB, 'balls', ballId, { prizeId: null });
+        }
+        /* ระหว่างกิจกรรมห้ามลบรูปเดิม เพราะผู้โชคดีที่ได้ไปแล้วยังอ้างอิงรูปนั้นอยู่ */
+        if (prize.imageUrl && prize.imageUrl !== imageUrl && !isPaused) {
           await deletePrizeImageFile(req, prize.imageUrl);
         }
-        await audit(tdb, email, 'PRIZE_UPDATED', `แก้ไขรางวัล "${title}" จำนวน ${qty} ชิ้น`);
+        await audit(tdb, email, isPaused ? 'PRIZE_EMERGENCY_UPDATED' : 'PRIZE_UPDATED',
+          isPaused
+            ? `[แก้ไขฉุกเฉินระหว่างกิจกรรม] แก้ไขรางวัล "${title}" จำนวน ${qty} ชิ้น`
+            : `แก้ไขรางวัล "${title}" จำนวน ${qty} ชิ้น`);
       } else {
         const existing = await listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id)]);
         const maxOrder = existing.reduce((m, p) => Math.max(m, p.sortOrder ?? -1), -1);

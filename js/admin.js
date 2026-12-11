@@ -1147,9 +1147,12 @@ async function renderPrizes(seq) {
 
   const totalQty = prizes.reduce((s, p) => s + Number(p.quantity), 0);
   const awardedQty = prizes.reduce((s, p) => s + Number(p.awarded), 0);
-  const locked = round.status !== 'DRAFT';
+  const isDraft = round.status === 'DRAFT';
+  const isPaused = round.status === 'PAUSED';
+  const canEdit = isDraft || isPaused;
+  const locked = !canEdit;
   const insufficient = Number(round.totalBalls) < totalQty;
-  const canStart = !locked && totalQty > 0 && !insufficient;
+  const canStart = isDraft && totalQty > 0 && !insufficient;
 
   const validation = totalQty < 1
     ? `<div class="validation-box danger"><div class="vb-row"><span>สถานะความพร้อม</span><strong>ยังไม่มีของรางวัล</strong></div><div>เพิ่มของรางวัลอย่างน้อย 1 ชิ้นก่อนเริ่มเกม</div></div>`
@@ -1167,7 +1170,7 @@ async function renderPrizes(seq) {
       </div>
       <div class="toolbar-right">
         <button type="button" class="btn btn-ghost btn-sm" data-act="detail">${icon('search')} ดูข้อมูลรอบ</button>
-        <button type="button" class="btn btn-primary btn-sm" id="btn-add-prize" ${locked ? 'disabled title="แก้ไขได้เฉพาะรอบฉบับร่าง"' : ''}>${icon('plus')} เพิ่มของรางวัล</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btn-add-prize" ${!isDraft ? 'disabled title="เพิ่มรางวัลได้เฉพาะรอบฉบับร่าง"' : ''}>${icon('plus')} เพิ่มของรางวัล</button>
       </div>
     </div>
 
@@ -1175,6 +1178,13 @@ async function renderPrizes(seq) {
       <div class="lock-banner">
         ${icon('lock')}
         <div><strong>ข้อมูลรางวัลถูกล็อก</strong> — รอบนี้อยู่ในสถานะ “${esc(statusLabelText(round.status))}” ระบบล็อกข้อมูลเมื่อเริ่มเกมเพื่อป้องกันผลสุ่มเปลี่ยนแปลงระหว่างกิจกรรม</div>
+      </div>` : ''}
+
+    ${isPaused ? `
+      <div class="lock-banner is-warning">
+        ${icon('alert')}
+        <div><strong>โหมดแก้ไขฉุกเฉิน</strong> — รอบนี้หยุดชั่วคราวอยู่ แก้ไขชื่อ รายละเอียด รูป และจำนวนรางวัลได้
+        แต่เพิ่ม/ลบรายการรางวัลไม่ได้ และต้องกด “เล่นต่อ” ที่หน้า “รอบกิจกรรม” เมื่อแก้เสร็จ (ผู้เล่นเปิดลูกบอลไม่ได้ระหว่างนี้)</div>
       </div>` : ''}
 
     <div class="card card-pad mb-24" style="padding:18px 20px">
@@ -1185,7 +1195,7 @@ async function renderPrizes(seq) {
         </div>
         <div style="min-width:260px;flex:1;max-width:420px">${validation}</div>
       </div>
-      ${!locked ? `
+      ${isDraft ? `
         <div class="mt-16 flex gap-8 wrap">
           <button type="button" class="btn btn-gold btn-sm" data-act="start" ${canStart ? '' : 'disabled'}>${icon('play')} เริ่มเกมด้วยรอบนี้</button>
           ${!canStart ? `<span class="muted" style="font-size:11.5px;align-self:center">${totalQty < 1 ? 'ยังไม่มีรางวัล' : insufficient ? 'ลูกบอลไม่เพียงพอ' : ''}</span>` : ''}
@@ -1207,15 +1217,15 @@ async function renderPrizes(seq) {
               <div class="par-stat"><div class="psl">คงเหลือ</div><div class="psv gold">${formatNumber(Math.max(0, p.quantity - p.awarded))}</div></div>
             </div>
             <div class="par-actions">
-              <button type="button" class="btn btn-ghost btn-sm btn-icon-only" data-act="edit-prize" data-id="${esc(p.id)}" title="แก้ไขรางวัล" aria-label="แก้ไขรางวัล" ${locked ? 'disabled' : ''}>${icon('edit')}</button>
-              <button type="button" class="btn btn-danger btn-sm btn-icon-only" data-act="delete-prize" data-id="${esc(p.id)}" title="ลบรางวัล" aria-label="ลบรางวัล" ${locked ? 'disabled' : ''}>${icon('trash')}</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon-only" data-act="edit-prize" data-id="${esc(p.id)}" title="แก้ไขรางวัล" aria-label="แก้ไขรางวัล" ${canEdit ? '' : 'disabled'}>${icon('edit')}</button>
+              <button type="button" class="btn btn-danger btn-sm btn-icon-only" data-act="delete-prize" data-id="${esc(p.id)}" title="ลบรางวัล (เฉพาะรอบฉบับร่าง)" aria-label="ลบรางวัล" ${isDraft ? '' : 'disabled'}>${icon('trash')}</button>
             </div>
           </div>`).join('')}
       </div>` : `
       <div class="admin-empty">
         <div class="ae-icon">${icon('gift')}</div>
         <p>ยังไม่มีของรางวัลในรอบนี้</p>
-        ${!locked ? `<button type="button" class="btn btn-primary btn-sm mt-16" data-act="add-prize">${icon('plus')} เพิ่มของรางวัลชิ้นแรก</button>` : ''}
+        ${isDraft ? `<button type="button" class="btn btn-primary btn-sm mt-16" data-act="add-prize">${icon('plus')} เพิ่มของรางวัลชิ้นแรก</button>` : ''}
       </div>`}`;
 
   const select = viewEl.querySelector('#prize-round-select');
@@ -1244,8 +1254,9 @@ function statusLabelText(status) {
 }
 
 function openPrizeForm(round, prize = null) {
-  if (round.status !== 'DRAFT') {
-    toast('เพิ่มหรือแก้ไขรางวัลได้เฉพาะรอบฉบับร่างเท่านั้น', 'error');
+  const isPausedEdit = round.status === 'PAUSED' && !!prize;
+  if (round.status !== 'DRAFT' && !isPausedEdit) {
+    toast('เพิ่มหรือแก้ไขรางวัลได้เฉพาะรอบฉบับร่าง หรือแก้ไขรางวัลเดิมระหว่างหยุดชั่วคราวเท่านั้น', 'error');
     return;
   }
   const isEdit = !!prize;
@@ -1256,10 +1267,16 @@ function openPrizeForm(round, prize = null) {
 
   const m = createModal({
     title: isEdit ? 'แก้ไขของรางวัล' : 'เพิ่มของรางวัล',
-    subtitle: `รอบ: ${round.name}`,
+    subtitle: `รอบ: ${round.name}${isPausedEdit ? ' • โหมดแก้ไขฉุกเฉิน' : ''}`,
     size: 'wide',
     body: `
       <form id="prize-form" novalidate>
+        ${isPausedEdit ? `
+          <div class="validation-box danger" style="margin-bottom:14px">
+            <div class="vb-row"><span>โหมดแก้ไขฉุกเฉิน</span><strong>รอบกำลังดำเนินกิจกรรม</strong></div>
+            <div>รอบนี้หยุดชั่วคราวอยู่ การแก้ “จำนวน” จะปรับลูกบอลที่ยังไม่เปิดให้สอดคล้องกันอัตโนมัติ
+            และทุกการแก้ไขจะถูกบันทึกใน Audit Log</div>
+          </div>` : ''}
         <div class="prize-form-layout">
           <div class="field" style="grid-column:1/-1">
             <label for="pf-title">ชื่อของรางวัล <span style="color:var(--danger)">*</span></label>
@@ -1267,8 +1284,8 @@ function openPrizeForm(round, prize = null) {
           </div>
           <div class="field">
             <label for="pf-qty">จำนวนรางวัล <span style="color:var(--danger)">*</span></label>
-            <input class="input" id="pf-qty" type="number" min="1" step="1" value="${esc(String(prize?.quantity || 1))}" required>
-            <span class="hint">1 ชิ้น = อยู่ในลูกบอล 1 ลูก</span>
+            <input class="input" id="pf-qty" type="number" min="${isPausedEdit ? Math.max(1, Number(prize.awarded) || 0) : 1}" step="1" value="${esc(String(prize?.quantity || 1))}" required>
+            <span class="hint">1 ชิ้น = อยู่ในลูกบอล 1 ลูก${isPausedEdit ? ` • แจกไปแล้ว ${formatNumber(prize.awarded)} ชิ้น (ลดต่ำกว่านี้ไม่ได้)` : ''}</span>
           </div>
           <div class="field">
             <span class="field-label">ยอดรวมสะสม</span>
@@ -1311,9 +1328,13 @@ function openPrizeForm(round, prize = null) {
     const q = Number(qtyInput.value) || 0;
     const otherTotal = Math.max(0, Number(round.totalPrizes || 0) - (prize ? Number(prize.quantity || 0) : 0));
     const grand = otherTotal + q;
+    const awarded = isPausedEdit ? Number(prize.awarded) || 0 : 0;
     totalBox.className = 'validation-box ok';
-    totalBox.innerHTML = `รางวัลชิ้นนี้ <strong>${formatNumber(q)}</strong> ชิ้น — รวมทุกรายการ <strong>${formatNumber(grand)}</strong> / ${formatNumber(round.totalBalls)} ลูก`;
-    if (grand > Number(round.totalBalls)) {
+    totalBox.innerHTML = `รางวัลชิ้นนี้ <strong>${formatNumber(q)}</strong> ชิ้น${isPausedEdit ? ` (แจกแล้ว ${formatNumber(awarded)})` : ''} — รวมทุกรายการ <strong>${formatNumber(grand)}</strong> / ${formatNumber(round.totalBalls)} ลูก`;
+    if (isPausedEdit && q < awarded) {
+      totalBox.className = 'validation-box danger';
+      totalBox.innerHTML = `จำนวนต้องไม่น้อยกว่าที่แจกไปแล้ว <strong>${formatNumber(awarded)}</strong> ชิ้น`;
+    } else if (grand > Number(round.totalBalls)) {
       totalBox.className = 'validation-box danger';
       totalBox.innerHTML = `รางวัลรวม ${formatNumber(grand)} ชิ้น เกินลูกบอล ${formatNumber(round.totalBalls)} ลูก — กรุณาลดจำนวนหรือเพิ่มลูกบอล`;
     }
@@ -1374,6 +1395,10 @@ function openPrizeForm(round, prize = null) {
     const image = String(imageUrl || '').trim();
     if (title.length < 2) { showPrizeError('กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร'); return; }
     if (!Number.isInteger(quantity) || quantity < 1) { showPrizeError('จำนวนรางวัลต้องเป็นจำนวนเต็มตั้งแต่ 1 ชิ้นขึ้นไป'); return; }
+    if (isPausedEdit && quantity < (Number(prize.awarded) || 0)) {
+      showPrizeError(`จำนวนรางวัลต้องไม่น้อยกว่าที่แจกไปแล้ว ${formatNumber(prize.awarded)} ชิ้น`);
+      return;
+    }
     const otherTotal = Math.max(0, Number(round.totalPrizes || 0) - (prize ? Number(prize.quantity || 0) : 0));
     if (otherTotal + quantity > Number(round.totalBalls)) {
       showPrizeError(`รางวัลรวม ${formatNumber(otherTotal + quantity)} ชิ้น เกินจำนวนลูกบอล ${formatNumber(round.totalBalls)} ลูก — กรุณาลดจำนวนรางวัลหรือเพิ่มลูกบอลก่อน`);
@@ -1381,6 +1406,15 @@ function openPrizeForm(round, prize = null) {
     }
     const okImageRef = /^https?:\/\//i.test(image) || image.startsWith('data:image/');
     if (image && !okImageRef) { showPrizeError('กรุณาแนบรูปหรือใช้ลิงก์รูปภาพที่ขึ้นต้นด้วย http:// หรือ https://'); return; }
+
+    if (isPausedEdit) {
+      const ok = await confirmDialog({
+        title: 'ยืนยันการแก้ไขฉุกเฉิน',
+        message: `รอบ “${esc(round.name)}” กำลังดำเนินกิจกรรมอยู่ (หยุดชั่วคราว)<br>ต้องการบันทึกการแก้ไขรางวัล “${esc(title)}” จำนวน ${formatNumber(quantity)} ชิ้น หรือไม่?<br><span style="opacity:.75">การแก้ไขจะถูกบันทึกใน Audit Log และมีผลกับลูกบอลที่ยังไม่เปิด</span>`,
+        confirmText: 'ยืนยันแก้ไข'
+      });
+      if (!ok) return;
+    }
 
     btn.disabled = true;
     let finalImage = image;
@@ -1393,7 +1427,7 @@ function openPrizeForm(round, prize = null) {
       }
       btn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> กำลังบันทึก…';
       await Data.savePrize({ id: prize?.id || null, roundId: round.id, title, description, imageUrl: finalImage || null, quantity });
-      toast(isEdit ? 'บันทึกการแก้ไขรางวัลแล้ว' : 'เพิ่มของรางวัลแล้ว', 'success');
+      toast(isPausedEdit ? 'บันทึกการแก้ไขฉุกเฉินแล้ว' : isEdit ? 'บันทึกการแก้ไขรางวัลแล้ว' : 'เพิ่มของรางวัลแล้ว', 'success');
       m.close();
       route();
     } catch (err) {

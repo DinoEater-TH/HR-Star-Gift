@@ -984,7 +984,13 @@ export const DemoBackend = {
     const state = readState();
     const round = state.rounds.find((r) => r.id === roundId);
     if (!round) throw error('NOT_FOUND', 'ไม่พบรอบกิจกรรม');
-    if (round.status !== 'DRAFT') throw error('ROUND_LOCKED', 'เพิ่ม/แก้ไขรางวัลได้เฉพาะรอบฉบับร่าง (DRAFT) เท่านั้น');
+    const isPaused = round.status === 'PAUSED';
+    if (round.status !== 'DRAFT' && !isPaused) {
+      throw error('ROUND_LOCKED', 'เพิ่ม/แก้ไขรางวัลได้เฉพาะรอบฉบับร่าง (DRAFT) หรือระหว่างหยุดชั่วคราว (PAUSED) เท่านั้น');
+    }
+    if (isPaused && !id) {
+      throw error('ROUND_LOCKED', 'ระหว่างกิจกรรมแก้ไขได้เฉพาะรางวัลที่มีอยู่แล้ว ไม่สามารถเพิ่มรางวัลใหม่ได้');
+    }
 
     const name = String(title || '').trim();
     if (name.length < 2) throw error('VALIDATION', 'กรุณากรอกชื่อรางวัลอย่างน้อย 2 ตัวอักษร');
@@ -1008,6 +1014,26 @@ export const DemoBackend = {
       const prize = state.prizes.find((p) => p.id === id && p.roundId === roundId);
       if (!prize) throw error('NOT_FOUND', 'ไม่พบของรางวัล');
       if (prize.awarded > qty) throw error('VALIDATION', 'จำนวนรางวัลต้องไม่น้อยกว่าจำนวนที่แจกไปแล้ว');
+
+      /* โหมดฉุกเฉิน: ขยับลูกบอลที่ยังไม่เปิดให้ตรงกับจำนวนใหม่ (เหมือนฝั่งเซิร์ฟเวอร์) */
+      if (isPaused && qty !== Number(prize.quantity)) {
+        const delta = qty - Number(prize.quantity);
+        const available = state.balls.filter((b) => b.roundId === roundId && b.status === 'available');
+        if (delta > 0) {
+          const empty = available.filter((b) => !b.prizeId);
+          if (empty.length < delta) {
+            throw error('ROUND_LOCKED', `เพิ่มจำนวนได้อีกไม่เกิน ${empty.length} ชิ้น เพราะเหลือลูกบอลว่างที่ยังไม่เปิดเพียง ${empty.length} ลูก`);
+          }
+          empty.slice(0, delta).forEach((b) => { b.prizeId = prize.id; });
+        } else {
+          const assigned = available.filter((b) => b.prizeId === prize.id);
+          if (assigned.length < -delta) {
+            throw error('ROUND_LOCKED', 'ไม่สามารถลดจำนวนได้ เพราะลูกบอลที่ผูกกับรางวัลนี้ถูกเปิดไปแล้ว');
+          }
+          assigned.slice(0, -delta).forEach((b) => { b.prizeId = null; });
+        }
+      }
+
       Object.assign(prize, {
         title: name,
         description: String(description || '').trim(),
@@ -1015,7 +1041,10 @@ export const DemoBackend = {
         quantity: qty,
         updatedAt: nowISO()
       });
-      audit(state, 'PRIZE_UPDATED', `แก้ไขรางวัล "${name}" จำนวน ${qty} ชิ้น`);
+      audit(state, isPaused ? 'PRIZE_EMERGENCY_UPDATED' : 'PRIZE_UPDATED',
+        isPaused
+          ? `[แก้ไขฉุกเฉินระหว่างกิจกรรม] แก้ไขรางวัล "${name}" จำนวน ${qty} ชิ้น`
+          : `แก้ไขรางวัล "${name}" จำนวน ${qty} ชิ้น`);
     } else {
       const maxOrder = state.prizes.filter((p) => p.roundId === roundId).reduce((m, p) => Math.max(m, p.sortOrder), -1);
       state.prizes.push({
