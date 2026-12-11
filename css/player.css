@@ -373,6 +373,139 @@
 }
 .result-empty-sub { color: var(--muted); font-size: 14px; margin-top: 6px; }
 
+/* ---------------------- ผู้เข้าร่วมผ่าน QR (ไม่ต้องล็อกอิน) ---------------------- */
+.guest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 190, 70, 0.06);
+  max-width: 220px;
+}
+.guest-chip .guest-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #1b2947;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 13px;
+}
+.guest-chip .uc-name {
+  display: block;
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.guest-chip .uc-role { font-size: 10px; color: var(--gold); display: block; line-height: 1.1; }
+.guest-chip--anon { padding: 7px 13px; font-size: 12.5px; color: var(--gold); gap: 6px; }
+.guest-chip svg { width: 15px; height: 15px; flex: none; }
+
+.guest-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(255, 140, 30, 0.16), rgba(2, 4, 10, 0.94) 58%, rgba(1, 2, 6, 0.99));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow-y: auto;
+}
+body.guest-gate-open { overflow: hidden; }
+
+.guest-gate-card {
+  width: min(440px, 100%);
+  background: linear-gradient(180deg, rgba(16, 27, 55, 0.96), rgba(8, 14, 30, 0.98));
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2), 0 0 60px rgba(255, 170, 50, 0.12);
+  padding: 26px 24px 22px;
+  text-align: center;
+  animation: gate-pop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes gate-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+.gg-brand { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 18px; }
+.gg-brand img { width: 38px; height: 38px; }
+.gg-brand span { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
+.gg-brand strong { font-family: var(--font-display); font-size: 15px; }
+.gg-brand small { font-size: 10.5px; color: var(--muted); }
+
+.gg-icon {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  color: var(--gold);
+  background: rgba(255, 190, 70, 0.10);
+  border: 1px solid var(--line);
+}
+.gg-icon svg { width: 30px; height: 30px; }
+
+.guest-gate-card h2 { font-family: var(--font-display); font-size: 22px; margin: 0 0 8px; }
+.gg-lead { color: var(--muted); font-size: 13px; line-height: 1.6; margin: 0 0 14px; }
+
+.gg-round {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(111, 183, 255, 0.10);
+  border: 1px solid rgba(111, 183, 255, 0.22);
+  color: #bcd8ff;
+  font-size: 12.5px;
+  margin-bottom: 18px;
+}
+.gg-round svg { width: 14px; height: 14px; flex: none; }
+.gg-round span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.gg-label { display: block; text-align: left; font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 7px; }
+.guest-gate-card .input { text-align: center; font-size: 16px; min-height: 50px; }
+.gg-hint { font-size: 11.5px; color: var(--muted-2); margin: 7px 0 0; text-align: left; }
+.gg-error {
+  font-size: 12.5px;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border: 1px solid rgba(255, 107, 107, 0.28);
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin: 10px 0 0;
+  text-align: left;
+}
+.guest-gate-card .btn { margin-top: 16px; min-height: 48px; font-size: 15px; }
+.gg-note { font-size: 11px; color: var(--muted-2); margin: 12px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .guest-gate-card { animation: none; }
+}
+@media (max-width: 720px) {
+  .guest-gate { padding: 14px; }
+  .guest-gate-card { padding: 22px 18px 18px; border-radius: var(--radius); }
+  .guest-gate-card h2 { font-size: 20px; }
+  .guest-chip { max-width: 160px; }
+  .guest-chip .guest-avatar { width: 26px; height: 26px; font-size: 12px; }
+  .guest-chip .uc-name { font-size: 12px; }
+  .guest-chip .uc-role { display: none; }
+  .guest-chip--anon { max-width: none; }
+}
+
 /* ---------------------- Responsive ---------------------- */
 @media (max-width: 1020px) {
   .play-layout { grid-template-columns: 1fr; }

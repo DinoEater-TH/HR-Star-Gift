@@ -124,20 +124,23 @@
         { "key": "roundId", "type": "varchar", "size": 36, "required": true, "array": false },
         { "key": "userId", "type": "varchar", "size": 36, "required": true, "array": false },
         { "key": "userName", "type": "varchar", "size": 255, "required": true, "array": false },
-        { "key": "userEmail", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "userEmail", "type": "string", "format": "email", "required": false, "array": false, "default": null },
         { "key": "avatarUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
         { "key": "ballId", "type": "varchar", "size": 36, "required": true, "array": false },
         { "key": "ballNumber", "type": "integer", "required": true, "array": false, "min": 1 },
         { "key": "prizeId", "type": "varchar", "size": 36, "required": false, "array": false, "default": null },
         { "key": "prizeTitle", "type": "varchar", "size": 255, "required": false, "array": false, "default": null },
         { "key": "prizeImageUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
-        { "key": "playedAt", "type": "datetime", "required": true, "array": false }
+        { "key": "playedAt", "type": "datetime", "required": true, "array": false },
+        { "key": "nameKey", "type": "varchar", "size": 160, "required": false, "array": false, "default": null },
+        { "key": "isGuest", "type": "boolean", "required": false, "array": false, "default": false }
       ],
       "indexes": [
         { "key": "unique_round_user", "type": "unique", "columns": ["roundId", "userId"], "orders": ["ASC", "ASC"] },
         { "key": "unique_ball", "type": "unique", "columns": ["ballId"], "orders": ["ASC"] },
         { "key": "user_id", "type": "key", "columns": ["userId"], "orders": ["ASC"] },
-        { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] }
+        { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] },
+        { "key": "round_name_key", "type": "key", "columns": ["roundId", "nameKey"], "orders": ["ASC", "ASC"] }
       ]
     },
     {
@@ -152,13 +155,14 @@
         { "key": "roundName", "type": "varchar", "size": 255, "required": true, "array": false },
         { "key": "userId", "type": "varchar", "size": 36, "required": true, "array": false },
         { "key": "userName", "type": "varchar", "size": 255, "required": true, "array": false },
-        { "key": "userEmail", "type": "string", "format": "email", "required": true, "array": false },
+        { "key": "userEmail", "type": "string", "format": "email", "required": false, "array": false, "default": null },
         { "key": "avatarUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
         { "key": "prizeId", "type": "varchar", "size": 36, "required": true, "array": false },
         { "key": "prizeTitle", "type": "varchar", "size": 255, "required": true, "array": false },
         { "key": "prizeImageUrl", "type": "string", "format": "url", "required": false, "array": false, "default": null },
         { "key": "ballNumber", "type": "integer", "required": true, "array": false, "min": 1 },
-        { "key": "wonAt", "type": "datetime", "required": true, "array": false }
+        { "key": "wonAt", "type": "datetime", "required": true, "array": false },
+        { "key": "isGuest", "type": "boolean", "required": false, "array": false, "default": false }
       ],
       "indexes": [
         { "key": "round_id", "type": "key", "columns": ["roundId"], "orders": ["ASC"] },
@@ -249,7 +253,7 @@
       "entrypoint": "src/main.js",
       "commands": "npm install",
       "path": "appwrite-functions/open-ball",
-      "execute": ["users"],
+      "execute": ["any"],
       "enabled": true,
       "timeout": 120,
       "scopes": ["rows.read", "rows.write", "users.read", "files.read", "files.write"],

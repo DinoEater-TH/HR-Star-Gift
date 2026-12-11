@@ -150,9 +150,9 @@ const mapPrize = (p) => ({
 });
 const mapWinner = (w) => ({
   id: w.$id, roundId: w.roundId, roundName: w.roundName,
-  userName: w.userName, userEmail: w.userEmail, avatarUrl: w.avatarUrl || '',
+  userName: w.userName, userEmail: w.userEmail || '', avatarUrl: w.avatarUrl || '',
   prizeTitle: w.prizeTitle, prizeImageUrl: w.prizeImageUrl || '',
-  ballNumber: w.ballNumber, wonAt: w.wonAt
+  ballNumber: w.ballNumber, wonAt: w.wonAt, isGuest: !!w.isGuest
 });
 
 export default async function ({ req, res, log, error }) {
@@ -471,9 +471,12 @@ export default async function ({ req, res, log, error }) {
       ]);
       const agg = new Map();
       for (const p of plays) {
-        const a = agg.get(p.userId) || { plays: 0, wins: 0 };
+        const a = agg.get(p.userId) || { plays: 0, wins: 0, name: '', isGuest: false, playedAt: null };
         a.plays += 1;
         if (p.prizeId) a.wins += 1;
+        if (p.userName) a.name = p.userName;
+        if (p.isGuest) a.isGuest = true;
+        if (!a.playedAt || new Date(p.playedAt) > new Date(a.playedAt)) a.playedAt = p.playedAt;
         agg.set(p.userId, a);
       }
       const data = users.map((u) => ({
@@ -481,8 +484,20 @@ export default async function ({ req, res, log, error }) {
         playsCount: agg.get(u.$id)?.plays || 0,
         winsCount: agg.get(u.$id)?.wins || 0,
         lastLoginAt: u.lastLoginAt || null,
-        createdAt: u.$createdAt
+        createdAt: u.$createdAt,
+        isGuest: false
       }));
+      /* ผู้เข้าร่วมผ่าน QR ไม่มีบัญชี Google — เพิ่มให้เห็นในรายชื่อผู้เล่นด้วย */
+      const knownUserIds = new Set(users.map((u) => u.$id));
+      for (const [userId, a] of agg) {
+        if (knownUserIds.has(userId)) continue;
+        data.push({
+          id: userId, name: a.name || 'ผู้เข้าร่วมผ่าน QR', email: '', avatarUrl: '',
+          playsCount: a.plays, winsCount: a.wins,
+          lastLoginAt: a.playedAt, createdAt: a.playedAt, isGuest: true
+        });
+      }
+      data.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'th'));
       return res.json({ ok: true, data });
     }
 

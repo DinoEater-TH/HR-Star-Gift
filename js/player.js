@@ -5,7 +5,11 @@
 
 import { initShell, renderHeaderUser, friendlyError, sound } from './app.js';
 import { Data } from './data.js';
-import { requireAuth, logout, getSession } from './auth.js';
+import { requireAuth, logout } from './auth.js';
+import {
+  loadGuest, saveGuest, newGuestId, clearGuestName,
+  normalizeGuestName, guestNameLength
+} from './guest.js';
 import {
   esc, formatNumber, orbSVG, prizeImage, toast, confirmDialog,
   icon, hydrateIcons, formatDate, statusPill, relativeTime
@@ -23,13 +27,24 @@ const els = {
   stage: document.getElementById('reveal-stage'),
   close: document.getElementById('reveal-close'),
   flash: document.getElementById('flash-white'),
-  confetti: document.getElementById('fx-confetti')
+  confetti: document.getElementById('fx-confetti'),
+  headerUser: document.getElementById('header-user'),
+  logoutBtn: document.getElementById('btn-logout'),
+  gate: document.getElementById('guest-gate'),
+  gateForm: document.getElementById('guest-form'),
+  gateInput: document.getElementById('guest-name'),
+  gateError: document.getElementById('guest-error'),
+  gateRound: document.getElementById('guest-gate-round'),
+  gateSubmit: document.getElementById('guest-submit')
 };
 
 /** ลิงก์จาก QR ประจำรอบ (ถ้ามี) — ใช้เลือกรอบให้ตรงกับกิจกรรมที่สแกน */
 const joinToken = (new URLSearchParams(window.location.search).get('join') || '').trim();
+/** เข้าทาง QR = ผู้เข้าร่วมไม่ต้องล็อกอิน ใช้ชื่อที่พิมพ์ + รหัสเครื่องแทนบัญชี Google */
+const isGuestEntry = !!joinToken;
 
 let session = null;
+let guest = null;
 let state = null;
 let busy = false;
 let visibleBalls = 120;
@@ -46,38 +61,159 @@ const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 boot();
 
 async function boot() {
+  bindRevealControls();
+
+  if (isGuestEntry) {
+    await bootGuest();
+    return;
+  }
+
   session = await requireAuth();
   if (!session) return;
   if (session.forbidden) { window.location.replace('index.html'); return; }
 
-  renderHeaderUser(document.getElementById('header-user'), session);
+  renderHeaderUser(els.headerUser, session);
   hydrateIcons();
 
-  document.getElementById('btn-logout')?.addEventListener('click', async () => {
-    const ok = await confirmDialog({
-      title: 'ออกจากระบบ',
-      message: 'ต้องการออกจากระบบหรือไม่? คุณสามารถเข้าสู่ระบบใหม่ได้ทุกเมื่อด้วยบัญชี Google เดิม',
-      confirmText: 'ออกจากระบบ',
-      danger: true
-    });
-    if (ok) logout('index.html');
-  });
+  els.logoutBtn?.addEventListener('click', onLogout);
 
+  await loadState();
+  setupRealtime();
+}
+
+/* ---------------------- ทางเข้าผ่าน QR: ไม่ต้องล็อกอิน ---------------------- */
+async function bootGuest() {
+  // ผู้เข้าร่วมผ่าน QR ไม่มีบัญชี Google: ซ่อนปุ่มเข้าสู่ระบบ/ออกจากระบบ
+  els.logoutBtn?.classList.add('hidden');
+  guest = loadGuest(joinToken);
+  renderGuestHeader();
+  bindGuestForm();
+
+  await loadState();
+  setupRealtime();
+}
+
+function onLogout() {
+  confirmDialog({
+    title: 'ออกจากระบบ',
+    message: 'ต้องการออกจากระบบหรือไม่? คุณสามารถเข้าสู่ระบบใหม่ได้ทุกเมื่อด้วยบัญชี Google เดิม',
+    confirmText: 'ออกจากระบบ',
+    danger: true
+  }).then((ok) => { if (ok) logout('index.html'); });
+}
+
+function bindRevealControls() {
   els.close?.addEventListener('click', closeReveal);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && els.reveal.classList.contains('is-open') && !els.close.classList.contains('hidden')) {
       closeReveal();
     }
   });
+}
 
-  await loadState();
-  setupRealtime();
+/* ---------------------- ผู้เข้าร่วมผ่าน QR: ชื่อ + หน้าต่างเข้าร่วม ---------------------- */
+function renderGuestHeader() {
+  if (!els.headerUser) return;
+  const name = (guest?.name || '').trim();
+  if (!name) {
+    els.headerUser.innerHTML = `<span class="guest-chip guest-chip--anon">${icon('qr')} <span>ผู้เข้าร่วมผ่าน QR</span></span>`;
+    hydrateIcons(els.headerUser);
+    return;
+  }
+  els.headerUser.innerHTML = `
+    <span class="guest-chip" title="ผู้เข้าร่วมผ่าน QR">
+      <span class="guest-avatar">${esc(name.slice(0, 1))}</span>
+      <span class="min-w-0">
+        <span class="uc-name">${esc(name)}</span>
+        <span class="uc-role">ผู้เข้าร่วมผ่าน QR</span>
+      </span>
+    </span>`;
+  hydrateIcons(els.headerUser);
+}
+
+/** เปิด/ปิดหน้าต่างกรอกชื่อตามสถานะปัจจุบัน */
+function syncGuestGate() {
+  if (!els.gate) return;
+  if (state?.joinError || !state?.round || guest?.name) {
+    hideGuestGate();
+    return;
+  }
+  showGuestGate(state.round);
+}
+
+function showGuestGate(round) {
+  if (!els.gate) return;
+  if (els.gateRound) {
+    els.gateRound.innerHTML = `${icon('calendar')} <span>${esc(round?.name || 'กิจกรรม')}</span>`;
+    hydrateIcons(els.gateRound);
+  }
+  els.gate.classList.remove('hidden');
+  document.body.classList.add('guest-gate-open');
+  setTimeout(() => els.gateInput?.focus(), 120);
+}
+
+function hideGuestGate() {
+  els.gate?.classList.add('hidden');
+  document.body.classList.remove('guest-gate-open');
+}
+
+function setGateError(message) {
+  if (!els.gateError) return;
+  if (message) {
+    els.gateError.textContent = message;
+    els.gateError.classList.remove('hidden');
+    els.gateInput?.classList.add('is-invalid');
+  } else {
+    els.gateError.textContent = '';
+    els.gateError.classList.add('hidden');
+    els.gateInput?.classList.remove('is-invalid');
+  }
+}
+
+function bindGuestForm() {
+  els.gateForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!els.gateInput) return;
+
+    const name = normalizeGuestName(els.gateInput.value);
+    const len = guestNameLength(name);
+    if (len < 2) { setGateError('กรุณากรอกชื่ออย่างน้อย 2 ตัวอักษร'); els.gateInput.focus(); return; }
+    if (len > 60) { setGateError('ชื่อต้องไม่เกิน 60 ตัวอักษร'); els.gateInput.focus(); return; }
+
+    setGateError('');
+    if (els.gateSubmit) els.gateSubmit.disabled = true;
+    // ใช้รหัสเครื่องเดิมถ้ามี (กรณีชื่อซ้ำแล้วต้องกรอกใหม่) — ไม่สร้างตัวตนซ้ำ
+    guest = saveGuest(joinToken, { id: guest?.id || newGuestId(), name });
+    if (els.gateSubmit) els.gateSubmit.disabled = false;
+    hideGuestGate();
+    renderGuestHeader();
+    await loadState({ toastError: true });
+  });
+
+  els.gateInput?.addEventListener('input', () => {
+    if (els.gateError && !els.gateError.classList.contains('hidden')) setGateError('');
+  });
+}
+
+/** เซิร์ฟเวอร์แจ้งว่าชื่อซ้ำ: ล้างชื่อเดิมแล้วเปิดฟอร์มให้กรอกชื่อใหม่ (รหัสเครื่องเดิม) */
+function handleNameTaken(message) {
+  clearGuestName(joinToken);
+  guest = loadGuest(joinToken) || (guest ? { id: guest.id, name: '' } : null);
+  renderGuestHeader();
+  showGuestGate(state?.round || { name: 'กิจกรรม' });
+  setGateError(message || 'ชื่อนี้ถูกใช้ในรอบนี้แล้ว กรุณากรอกชื่อ–นามสกุลให้ต่างจากเดิม');
+  if (els.gateInput) { els.gateInput.value = ''; els.gateInput.focus(); }
 }
 
 /* ---------------------- โหลดข้อมูล ---------------------- */
 async function loadState({ toastError = true } = {}) {
   try {
-    state = await Data.getPlayerState(joinToken || null);
+    state = await Data.getPlayerState(joinToken || null,
+      isGuestEntry ? { mode: true, id: guest?.id || null } : null);
+    if (isGuestEntry) {
+      renderGuestHeader();
+      syncGuestGate();
+    }
     renderAll();
   } catch (err) {
     console.error(err);
@@ -104,7 +240,8 @@ function setupRealtime() {
 /* ---------------------- เรนเดอร์ ---------------------- */
 function renderAll() {
   const r = state?.round;
-  const user = state?.session?.user || session?.user;
+  const user = state?.session?.user || session?.user
+    || (guest?.name ? { name: guest.name, email: '', avatarUrl: '' } : null);
   const used = !!state?.myPlay;
 
   renderStatus(user, used);
@@ -137,25 +274,30 @@ function renderAll() {
 
 function renderStatus(user, used) {
   const r = state?.round;
+  const guestPlayer = isGuestEntry && !!guest?.name;
+  const displayName = guestPlayer ? guest.name : (user?.name || 'ผู้เล่น');
+  const subline = guestPlayer ? 'ผู้เข้าร่วมผ่าน QR · ไม่ต้องเข้าสู่ระบบ' : (user?.email || '');
   const remainingBalls = r
     ? (r.status === 'PRIZES_EXHAUSTED' ? 0 : state.stats.remainingBalls)
     : 0;
   const remainingPrizes = r ? state.stats.remainingPrizes : 0;
   const avatar = user?.avatarUrl
     ? `<img class="ph-avatar" src="${esc(user.avatarUrl)}" alt="">`
-    : `<span class="ph-avatar ph-avatar-fallback">${esc((user?.name || '?').slice(0, 1))}</span>`;
+    : `<span class="ph-avatar ph-avatar-fallback">${esc((displayName || '?').slice(0, 1))}</span>`;
 
   els.status.innerHTML = `
     <div class="player-hero">
       <div class="ph-user">
         ${avatar}
         <div class="min-w-0">
-          <div class="ph-name">สวัสดี, ${esc(user?.name || 'ผู้เล่น')}</div>
-          <div class="ph-email">${esc(user?.email || '')}</div>
+          <div class="ph-name">สวัสดี, ${esc(displayName)}</div>
+          <div class="ph-email">${esc(subline)}</div>
           <div class="ph-tags">
-            <span class="ph-tag gold">${icon('user')} ผู้เล่น</span>
+            ${guestPlayer
+              ? `<span class="ph-tag gold">${icon('qr')} ผู้เข้าร่วมผ่าน QR</span>`
+              : `<span class="ph-tag gold">${icon('user')} ผู้เล่น</span>`}
             ${r ? `<span class="ph-tag">${icon('calendar')} ${esc(r.name)}</span>` : ''}
-            ${joinToken && r ? `<span class="ph-tag">${icon('qr')} เข้าร่วมผ่าน QR</span>` : ''}
+            ${!guestPlayer && joinToken && r ? `<span class="ph-tag">${icon('qr')} เข้าร่วมผ่าน QR</span>` : ''}
             ${r ? statusPill(r.status) : ''}
           </div>
         </div>
@@ -260,11 +402,14 @@ function renderExhausted(r) {
 function renderAlreadyPlayed(r) {
   const play = state.myPlay;
   const won = !!play.prizeTitle;
+  const guestPlayer = isGuestEntry || !!play.isGuest;
   els.panel.innerHTML = `
     <div class="play-head">
       <div>
         <h2>คุณได้ใช้สิทธิ์ในรอบนี้แล้ว</h2>
-        <p>1 บัญชี Google เปิดลูกบอลได้ 1 ลูกต่อ 1 รอบกิจกรรม</p>
+        <p>${guestPlayer
+          ? '1 ชื่อผู้เข้าร่วมเปิดลูกบอลได้ 1 ลูกต่อ 1 รอบกิจกรรม'
+          : '1 บัญชี Google เปิดลูกบอลได้ 1 ลูกต่อ 1 รอบกิจกรรม'}</p>
       </div>
       <span class="remaining-chip">${icon('ball')} เหลือ <strong>${formatNumber(state.stats.remainingBalls)}</strong> ลูก</span>
     </div>
@@ -289,7 +434,9 @@ function renderAlreadyPlayed(r) {
         <div class="nb-icon">${icon('trophy')}</div>
         <div>
           <h3>ขอแสดงความยินดี!</h3>
-          <p>กรุณาติดต่อเจ้าหน้าที่กองทรัพยากรบุคคลเพื่อรับของรางวัล โดยแสดงชื่อและอีเมลของท่านในระบบ</p>
+          <p>${guestPlayer
+            ? 'กรุณาติดต่อเจ้าหน้าที่กองทรัพยากรบุคคลเพื่อรับของรางวัล โดยแจ้งชื่อ–นามสกุลที่ใช้ร่วมกิจกรรมนี้'
+            : 'กรุณาติดต่อเจ้าหน้าที่กองทรัพยากรบุคคลเพื่อรับของรางวัล โดยแสดงชื่อและอีเมลของท่านในระบบ'}</p>
         </div>
       </div>` : ''}
 
@@ -413,6 +560,11 @@ function renderHistory() {
 /* ---------------------- เปิดลูกบอล ---------------------- */
 async function handleOpenBall(ballId, number) {
   if (busy) return;
+  if (isGuestEntry && !guest?.name) {
+    showGuestGate(state?.round || { name: 'กิจกรรม' });
+    setGateError('กรุณากรอกชื่อ–นามสกุลก่อนเปิดลูกบอล');
+    return;
+  }
   busy = true;
   els.panel.querySelectorAll('[data-ball-id]').forEach((b) => { b.disabled = true; });
 
@@ -423,7 +575,9 @@ async function handleOpenBall(ballId, number) {
   let result = null;
   let failure = null;
   try {
-    result = await Data.openBall(ballId);
+    result = await Data.openBall(ballId, isGuestEntry
+      ? { guestMode: true, joinToken, guestId: guest?.id, guestName: guest?.name }
+      : {});
   } catch (err) {
     failure = err;
   }
@@ -435,6 +589,11 @@ async function handleOpenBall(ballId, number) {
   if (failure) {
     closeReveal(true);
     busy = false;
+    if (isGuestEntry && failure.code === 'NAME_TAKEN') {
+      handleNameTaken(failure.message);
+      await loadState({ toastError: false });
+      return;
+    }
     toast(friendlyError(failure), 'error', 'เปิดลูกบอลไม่สำเร็จ');
     await loadState({ toastError: false });
     return;
@@ -472,7 +631,7 @@ function showCharge(number) {
 }
 
 function showResult(result, number) {
-  const playerName = result.playerName || state?.session?.user?.name || session?.user?.name || 'ผู้เล่น';
+  const playerName = result.playerName || state?.session?.user?.name || session?.user?.name || guest?.name || 'ผู้เล่น';
   els.close.classList.remove('hidden');
 
   if (result.hasPrize) {

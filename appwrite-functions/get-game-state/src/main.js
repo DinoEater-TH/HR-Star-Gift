@@ -45,20 +45,28 @@ export default async function ({ req, res, log, error }) {
     const body = req.bodyJson || {};
     const requestedRoundId = body.roundId || req.query?.roundId || null;
     const joinToken = String(body.joinToken || req.query?.joinToken || '').trim();
+    const guestMode = body.guestMode === true;
+    const guestId = String(body.guestId || req.query?.guestId || '').trim();
 
     /* ผู้ใช้ (ถ้ามี) สำหรับ myPlay/myHistory/isAdmin — ใช้รหัสจากส่วนหัวที่ระบบแนบให้ก่อน */
     let me = null;
-    const headerUserId = getHeader(req, 'x-appwrite-user-id') || '';
-    if (headerUserId) {
-      me = { $id: headerUserId };
-    } else {
-      const jwt = getHeader(req, 'x-appwrite-jwt') || '';
-      if (jwt) {
-        try {
-          const userClient = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setJWT(jwt);
-          me = await new sdk.Account(userClient).get();
-        } catch { me = null; }
+    const headerUserId = guestMode ? '' : (getHeader(req, 'x-appwrite-user-id') || '');
+    if (!guestMode) {
+      if (headerUserId) {
+        me = { $id: headerUserId };
+      } else {
+        const jwt = getHeader(req, 'x-appwrite-jwt') || '';
+        if (jwt) {
+          try {
+            const userClient = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID).setJWT(jwt);
+            me = await new sdk.Account(userClient).get();
+          } catch { me = null; }
+        }
       }
+    }
+    /* ผู้เข้าร่วมผ่าน QR (ไม่ล็อกอิน): ใช้ guestId ที่ผูกกับเครื่อง — ยอมรับเฉพาะเมื่อมาพร้อมลิงก์ QR */
+    if (!me && joinToken && /^[A-Za-z0-9_-]{16,64}$/.test(guestId)) {
+      me = { $id: guestId, guest: true };
     }
     let isAdmin = false;
     if (me) {
@@ -138,8 +146,9 @@ export default async function ({ req, res, log, error }) {
       const u = userById.get(p.userId) || {};
       return {
         userId: p.userId,
-        userName: u.name || '',
-        userEmail: u.email || '',
+        userName: p.userName || u.name || '',
+        userEmail: u.email || p.userEmail || '',
+        isGuest: !!p.isGuest,
         ballNumber: p.ballNumber,
         playedAt: p.playedAt || null
       };
@@ -214,6 +223,7 @@ export default async function ({ req, res, log, error }) {
         prizeTitle: w.prizeTitle,
         prizeImageUrl: w.prizeImageUrl || '',
         ballNumber: w.ballNumber,
+        isGuest: !!w.isGuest,
         wonAt: w.wonAt
       })),
       players,

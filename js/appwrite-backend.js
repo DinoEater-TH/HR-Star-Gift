@@ -97,14 +97,24 @@ export const AppwriteBackend = {
     return exec('get-game-state', payload);
   },
 
-  async getPlayerState(joinToken = null) {
-    const base = await exec('get-game-state', joinToken ? { joinToken } : {});
+  async getPlayerState(joinToken = null, guest = null) {
+    const payload = {};
+    if (joinToken) payload.joinToken = joinToken;
+    /* ผู้เข้าร่วมผ่าน QR: บังคับโหมดแขก เพื่อไม่ให้ session เดิมของเบราว์เซอร์มาทับชื่อที่พิมพ์ */
+    if (joinToken && guest?.mode) payload.guestMode = true;
+    if (joinToken && guest?.id) payload.guestId = String(guest.id);
+    const base = await exec('get-game-state', payload);
     const session = await this.getSession().catch(() => null);
     return { ...base, session };
   },
 
-  async openBall(ballId) {
-    return exec('open-ball', { ballId });
+  async openBall(ballId, opts = {}) {
+    const payload = { ballId };
+    if (opts.joinToken) payload.joinToken = String(opts.joinToken);
+    if (opts.guestMode) payload.guestMode = true;
+    if (opts.guestId) payload.guestId = String(opts.guestId);
+    if (opts.guestName) payload.guestName = String(opts.guestName);
+    return exec('open-ball', payload);
   },
 
   /* ---------- ผู้ดูแล ---------- */

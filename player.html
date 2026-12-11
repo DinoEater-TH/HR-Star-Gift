@@ -74,7 +74,8 @@
               กติกาการเล่น
             </h3>
             <ul class="rule-list">
-              <li>1 บัญชี Google เปิดได้ <strong>1 ลูก</strong> ต่อ 1 รอบ</li>
+              <li>ผู้เข้าร่วมแต่ละท่านเปิดได้ <strong>1 ลูก</strong> ต่อ 1 รอบ</li>
+              <li>เข้าผ่าน QR ใช้ชื่อ–นามสกุลจริง <strong>1 ชื่อ = 1 ลูก</strong> ต่อรอบ</li>
               <li>เลือกแล้วไม่สามารถเปลี่ยนหรือเปิดซ้ำได้</li>
               <li>ลูกบอลทุกคนใช้ร่วมกัน หากถูกเปิดแล้วจะหายไปทันที</li>
               <li>รางวัลถูกจัดสรรล่วงหน้าด้วยระบบสุ่มที่ปลอดภัย</li>
@@ -105,6 +106,35 @@
         </div>
       </div>
     </footer>
+  </div>
+
+  <!-- หน้าต่างเข้าร่วมผ่าน QR (ไม่ต้องล็อกอิน) -->
+  <div class="guest-gate hidden" id="guest-gate" role="dialog" aria-modal="true" aria-labelledby="guest-gate-title">
+    <div class="guest-gate-card">
+      <div class="gg-brand">
+        <img src="assets/images/logo.svg" alt="">
+        <span>
+          <strong>HR Star Gift</strong>
+          <small>กองทรัพยากรบุคคล มหาวิทยาลัยขอนแก่น</small>
+        </span>
+      </div>
+      <div class="gg-icon" data-icon="qr"></div>
+      <h2 id="guest-gate-title">ร่วมกิจกรรมผ่าน QR</h2>
+      <p class="gg-lead">ไม่ต้องเข้าสู่ระบบ — กรอกชื่อ–นามสกุลของท่านเพื่อร่วมสนุกและลุ้นรับรางวัล</p>
+      <div class="gg-round" id="guest-gate-round"></div>
+      <form id="guest-form" novalidate>
+        <label class="gg-label" for="guest-name">ชื่อ–นามสกุล</label>
+        <input id="guest-name" class="input" type="text" name="name" maxlength="60"
+               autocomplete="name" inputmode="text" placeholder="เช่น สมชาย ใจดี"
+               enterkeyhint="done" required>
+        <p class="gg-hint">ชื่อนี้จะแสดงในรายชื่อผู้ได้รับรางวัลของรอบกิจกรรม</p>
+        <p class="gg-error hidden" id="guest-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit" id="guest-submit">
+          <span>เข้าร่วมกิจกรรม</span>
+        </button>
+      </form>
+      <p class="gg-note">ใช้ชื่อจริงเพื่อความสะดวกในการรับรางวัล · 1 ชื่อ เปิดได้ 1 ลูกต่อรอบ</p>
+    </div>
   </div>
 
   <!-- ฉากเปิดลูกบอล -->

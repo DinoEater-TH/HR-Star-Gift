@@ -43,6 +43,20 @@ function error(code, message) {
   return err;
 }
 
+/* ชื่อผู้เข้าร่วมผ่าน QR: ตัดอักขระควบคุม/ซ่อน ปรับช่องว่างให้เหลือช่องเดียว */
+function normalizeGuestName(value) {
+  return String(value || '')
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function nameKeyOf(name) {
+  return normalizeGuestName(name).toLowerCase();
+}
+function nameLength(name) {
+  return [...normalizeGuestName(name)].length;
+}
+
 function safeRead() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -554,6 +568,7 @@ export const DemoBackend = {
         prizeTitle: w.prizeTitle,
         prizeImageUrl: w.prizeImageUrl,
         ballNumber: w.ballNumber,
+        isGuest: !!w.isGuest,
         wonAt: w.wonAt
       }));
 
@@ -563,8 +578,9 @@ export const DemoBackend = {
         const u = state.users.find((x) => x.id === p.userId) || {};
         return {
           userId: p.userId,
-          userName: u.name || '',
-          userEmail: u.email || '',
+          userName: p.userName || u.name || '',
+          userEmail: u.email || p.userEmail || '',
+          isGuest: !!p.isGuest,
           ballNumber: p.ballNumber,
           playedAt: p.playedAt || null
         };
@@ -600,18 +616,24 @@ export const DemoBackend = {
     };
   },
 
-  async getPlayerState(joinToken = null) {
+  async getPlayerState(joinToken = null, guest = null) {
     await delay(140);
-    const session = getSessionSync();
+    const guestMode = !!joinToken && !!guest?.mode;
+    const session = guestMode ? null : getSessionSync();
     const state = readState();
     const base = await this.getPublicGameState(null, joinToken);
-    if (!base.round) return { ...base, session, myPlay: null, myHistory: [] };
-    const myPlay = session
-      ? state.plays.find((p) => p.roundId === base.round.id && p.userId === session.user.id)
+    /* ผู้เล่น = บัญชี Google หรือผู้เข้าร่วมผ่าน QR (guestId ที่ผูกกับเครื่อง)
+       guestMode บังคับให้ใช้ชื่อที่พิมพ์ แม้เบราว์เซอร์จะมี session ค้างอยู่ */
+    const identity = session
+      ? { id: session.user.id }
+      : (joinToken && guest?.id ? { id: String(guest.id) } : null);
+    if (!base.round) return { ...base, session: session ? { user: clone(session.user), isAdmin: session.isAdmin } : null, myPlay: null, myHistory: [] };
+    const myPlay = identity
+      ? state.plays.find((p) => p.roundId === base.round.id && p.userId === identity.id)
       : null;
-    const myHistory = session
+    const myHistory = identity
       ? state.plays
-        .filter((p) => p.userId === session.user.id)
+        .filter((p) => p.userId === identity.id)
         .sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt))
         .map((p) => ({
           id: p.id,
@@ -631,33 +653,71 @@ export const DemoBackend = {
         ballNumber: myPlay.ballNumber,
         prizeTitle: myPlay.prizeTitle,
         prizeImageUrl: myPlay.prizeImageUrl,
-        playedAt: myPlay.playedAt
+        playedAt: myPlay.playedAt,
+        isGuest: !!myPlay.isGuest
       } : null,
       myHistory
     };
   },
 
-  async openBall(ballId) {
+  async openBall(ballId, opts = {}) {
     await delay(360);
     const state = readState();
     const session = getSessionSync();
-    if (!session) throw error('AUTH_REQUIRED', 'กรุณาเข้าสู่ระบบก่อนเปิดลูกบอล');
 
-    if (!hasAccess(state, session.user.email)) {
-      throw error('ACCESS_DENIED', accessDeniedMessage(state));
+    /* ผู้เข้าร่วมผ่าน QR: ไม่ต้องล็อกอิน ใช้ guestId + ชื่อที่พิมพ์ (บังคับโหมดแขกเมื่อมาจาก QR) */
+    const joinToken = String(opts.joinToken || '').trim();
+    const guestMode = opts.guestMode === true;
+    const guestId = String(opts.guestId || '').trim();
+    const guestName = normalizeGuestName(opts.guestName);
+    const isGuest = guestMode
+      ? (!!joinToken && !!guestId && !!guestName)
+      : (!session && !!joinToken && !!guestId && !!guestName);
+
+    if (guestMode && !isGuest) {
+      throw error('JOIN_INCOMPLETE', 'ข้อมูลเข้าร่วมกิจกรรมไม่ครบ กรุณาเปิดลิงก์ QR ใหม่อีกครั้ง');
+    }
+    if (!session && !isGuest) {
+      throw error('AUTH_REQUIRED', 'กรุณาเข้าสู่ระบบก่อนเปิดลูกบอล');
     }
 
-    const round = [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' && state.balls.some((b) => b.roundId === r.id));
-    if (!round) {
-      const paused = [...state.rounds].reverse().find((r) => r.status === 'PAUSED');
-      if (paused) throw error('ROUND_PAUSED', 'กิจกรรมถูกหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
-      const exhausted = [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED');
-      if (exhausted) throw error('PRIZES_EXHAUSTED', 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว');
-      throw error('NO_ACTIVE_ROUND', 'ยังไม่มีรอบกิจกรรมที่เปิดอยู่');
+    let round;
+    if (isGuest) {
+      if (nameLength(guestName) < 2 || nameLength(guestName) > 60) {
+        throw error('VALIDATION', 'กรุณากรอกชื่อ–นามสกุล 2–60 ตัวอักษร');
+      }
+      round = state.rounds.find((r) => r.joinToken && r.joinToken === joinToken) || null;
+      if (!round) throw error('JOIN_INVALID', 'ลิงก์ QR นี้ถูกปิดใช้งานแล้ว กรุณาติดต่อผู้ดูแลระบบ');
+      if (round.status === 'DRAFT' || round.status === 'READY') throw error('ROUND_NOT_STARTED', 'กิจกรรมนี้ยังไม่เริ่ม กรุณารอผู้ดูแลระบบเริ่มเกม');
+      if (round.status === 'PAUSED') throw error('ROUND_PAUSED', 'กิจกรรมถูกหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+      if (round.status === 'PRIZES_EXHAUSTED') throw error('PRIZES_EXHAUSTED', 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว');
+      if (round.status !== 'ACTIVE') throw error('ROUND_CLOSED', 'กิจกรรมนี้ปิดแล้ว');
+    } else {
+      if (!hasAccess(state, session.user.email)) {
+        throw error('ACCESS_DENIED', accessDeniedMessage(state));
+      }
+      round = [...state.rounds].reverse().find((r) => r.status === 'ACTIVE' && state.balls.some((b) => b.roundId === r.id));
+      if (!round) {
+        const paused = [...state.rounds].reverse().find((r) => r.status === 'PAUSED');
+        if (paused) throw error('ROUND_PAUSED', 'กิจกรรมถูกหยุดชั่วคราว ผู้ดูแลระบบกำลังแก้ไขข้อมูล กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+        const exhausted = [...state.rounds].reverse().find((r) => r.status === 'PRIZES_EXHAUSTED');
+        if (exhausted) throw error('PRIZES_EXHAUSTED', 'รางวัลทั้งหมดถูกแจกเรียบร้อยแล้ว');
+        throw error('NO_ACTIVE_ROUND', 'ยังไม่มีรอบกิจกรรมที่เปิดอยู่');
+      }
     }
 
-    const existing = state.plays.find((p) => p.roundId === round.id && p.userId === session.user.id);
+    const identity = isGuest
+      ? { id: guestId, name: guestName, email: '', avatarUrl: '', isGuest: true }
+      : { id: session.user.id, name: session.user.name, email: session.user.email, avatarUrl: session.user.avatarUrl, isGuest: false };
+
+    const existing = state.plays.find((p) => p.roundId === round.id && p.userId === identity.id);
     if (existing) throw error('ALREADY_PLAYED', 'คุณได้ใช้สิทธิ์เปิดลูกบอลในรอบนี้แล้ว');
+
+    const nameKey = isGuest ? nameKeyOf(guestName) : null;
+    if (isGuest) {
+      const sameName = state.plays.find((p) => p.roundId === round.id && p.nameKey && p.nameKey === nameKey);
+      if (sameName) throw error('NAME_TAKEN', 'ชื่อนี้ได้ใช้สิทธิ์เปิดลูกบอลในรอบนี้แล้ว หากเป็นคนละคน กรุณาเติมนามสกุลหรือชื่อเล่นให้ต่างกัน');
+    }
 
     const ball = state.balls.find((b) => b.id === ballId && b.roundId === round.id);
     if (!ball) throw error('BALL_NOT_FOUND', 'ไม่พบลูกบอลนี้ในรอบกิจกรรม');
@@ -667,7 +727,7 @@ export const DemoBackend = {
 
     const startedAt = nowISO();
     ball.status = 'opened';
-    ball.openedBy = session.user.id;
+    ball.openedBy = identity.id;
     ball.openedAt = startedAt;
 
     const prize = ball.prizeId ? state.prizes.find((p) => p.id === ball.prizeId && p.roundId === round.id) : null;
@@ -676,16 +736,18 @@ export const DemoBackend = {
     const play = {
       id: uid('play'),
       roundId: round.id,
-      userId: session.user.id,
-      userName: session.user.name,
-      userEmail: session.user.email,
-      avatarUrl: session.user.avatarUrl,
+      userId: identity.id,
+      userName: identity.name,
+      userEmail: identity.email,
+      avatarUrl: identity.avatarUrl,
       ballId: ball.id,
       ballNumber: ball.number,
       prizeId: prize?.id || null,
       prizeTitle: prize?.title || null,
       prizeImageUrl: prize?.imageUrl || null,
-      playedAt: startedAt
+      playedAt: startedAt,
+      nameKey: nameKey || null,
+      isGuest: !!identity.isGuest
     };
     state.plays.push(play);
 
@@ -694,15 +756,16 @@ export const DemoBackend = {
         id: uid('win'),
         roundId: round.id,
         roundName: round.name,
-        userId: session.user.id,
-        userName: session.user.name,
-        userEmail: session.user.email,
-        avatarUrl: session.user.avatarUrl,
+        userId: identity.id,
+        userName: identity.name,
+        userEmail: identity.email,
+        avatarUrl: identity.avatarUrl,
         prizeId: prize.id,
         prizeTitle: prize.title,
         prizeImageUrl: prize.imageUrl,
         ballNumber: ball.number,
-        wonAt: startedAt
+        wonAt: startedAt,
+        isGuest: !!identity.isGuest
       });
     }
 
@@ -724,7 +787,7 @@ export const DemoBackend = {
       roundStatus: round.status,
       remainingBalls: Math.max(0, round.totalBalls - round.openedBalls),
       remainingPrizes: Math.max(0, round.totalPrizes - round.awardedPrizes),
-      playerName: session.user.name
+      playerName: identity.name
     };
   },
 
@@ -1187,22 +1250,46 @@ export const DemoBackend = {
     const session = getSessionSync();
     if (!session?.isAdmin) throw error('FORBIDDEN', 'เฉพาะผู้ดูแลระบบเท่านั้น');
     const state = readState();
-    return clone(
-      state.users
-        .map((u) => {
-          const plays = state.plays.filter((p) => p.userId === u.id);
-          return {
-            id: u.id,
-            name: u.name,
-            email: u.email,
-            avatarUrl: u.avatarUrl,
-            lastLoginAt: u.lastLoginAt,
-            plays: plays.length,
-            wins: state.winners.filter((w) => w.userId === u.id).length
-          };
-        })
-        .sort((a, b) => b.plays - a.plays)
-    );
+    const known = new Set(state.users.map((u) => u.id));
+
+    /* ผู้เล่นที่มีบัญชี Google */
+    const rows = state.users.map((u) => {
+      const plays = state.plays.filter((p) => p.userId === u.id);
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        avatarUrl: u.avatarUrl,
+        lastLoginAt: u.lastLoginAt,
+        isGuest: false,
+        plays: plays.length,
+        wins: state.winners.filter((w) => w.userId === u.id).length
+      };
+    });
+
+    /* ผู้เข้าร่วมผ่าน QR: ไม่มีบัญชี Google แต่มีประวัติเล่น/ถูกรางวัล */
+    const guestIds = [...new Set(
+      [...state.plays, ...state.winners]
+        .map((r) => r.userId)
+        .filter((id) => id && !known.has(id))
+    )];
+    for (const gid of guestIds) {
+      const gPlays = state.plays.filter((p) => p.userId === gid);
+      const lastPlay = gPlays[gPlays.length - 1];
+      const lastWin = [...state.winners].reverse().find((w) => w.userId === gid);
+      rows.push({
+        id: gid,
+        name: lastPlay?.userName || lastWin?.userName || 'ผู้เข้าร่วมผ่าน QR',
+        email: '',
+        avatarUrl: '',
+        lastLoginAt: lastPlay?.playedAt || lastWin?.wonAt || null,
+        isGuest: true,
+        plays: gPlays.length,
+        wins: state.winners.filter((w) => w.userId === gid).length
+      });
+    }
+
+    return clone(rows.sort((a, b) => b.plays - a.plays || b.wins - a.wins));
   },
 
   async getSettings() {
