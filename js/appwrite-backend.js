@@ -266,12 +266,18 @@ export const AppwriteBackend = {
 
   /* อัปเดตแบบเรียลไทม์ (Phase 4):
      1) รับสัญญาณจาก Appwrite Realtime (ตาราง live_signals ที่ส่งจาก server)
-     2) มี safety-net polling ลดความถี่เหลือ ~15 วินาที (กรณี Realtime ตัดขาด) */
+     2) safety-net polling ทุก ~60 วินาที (กรณี Realtime ตัดขาด)
+        และ “ข้ามรอบ” เมื่อ Realtime เพิ่งส่งสัญญาณมา เพราะการ poll แต่ละครั้ง
+        อ่านหลายตาราง (ลูกบอล/รางวัล/ผู้โชคดี/ประวัติเล่น/ผู้ใช้) ซึ่งกินโควตา
+        การอ่านของ Appwrite อย่างรวดเร็วเมื่อมีหลายหน้าจอเปิดค้างไว้ */
   subscribe(callback) {
     let stopped = false;
     let lastSig = '';
+    let lastEventAt = 0;
     let pollTimer = null;
     let pollActive = false;
+    const POLL_MS = 60000;
+    const REALTIME_GRACE_MS = 90000;
 
     const signature = (s) => [
       s?.round?.id, s?.round?.status, s?.round?.openedBalls,
@@ -285,6 +291,8 @@ export const AppwriteBackend = {
 
     const tick = async (initial = false) => {
       if (stopped || pollActive || document.hidden) return;
+      /* Realtime ยังสดอยู่ — ไม่ต้อง poll ซ้ำ */
+      if (!initial && lastEventAt && (Date.now() - lastEventAt) < REALTIME_GRACE_MS) return;
       pollActive = true;
       try {
         const s = await exec('get-game-state', {});
@@ -306,6 +314,10 @@ export const AppwriteBackend = {
       const sub = rt.subscribe(channel, (event) => {
         const kind = event?.payload?.kind;
         if (!kind) return;
+        /* จำเวลาสัญญาณล่าสุด + ล้างค่าเดิมไว้ เพราะผู้เรียกจะโหลดสถานะใหม่ทันที
+           (กันการ emit ซ้ำเมื่อ polling กลับมาทำงานหลังช่วงเงียบ) */
+        lastEventAt = Date.now();
+        lastSig = '';
         callback({ type: kind, at: Date.now() });
       });
       // rt.subscribe คืน Promise<subscription> — ตั้ง unsubscribe หลังได้
@@ -318,7 +330,7 @@ export const AppwriteBackend = {
 
     stopPolling();
     tick(true);
-    pollTimer = setInterval(() => { void tick(false); }, 15000);
+    pollTimer = setInterval(() => { void tick(false); }, POLL_MS);
     const onVis = () => { if (!document.hidden) { void tick(true); } };
     document.addEventListener('visibilitychange', onVis);
 

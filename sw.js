@@ -4,7 +4,7 @@
    หมายเหตุ: ไม่แคชข้อมูลจาก Appwrite (คนละโดเมน) และไม่แคชคำขอ POST
    ============================================================ */
 
-const CACHE_VERSION = 'hrsg-cache-v1.0.17';
+const CACHE_VERSION = 'hrsg-cache-v1.0.18';
 const PRECACHE = [
   './',
   './index.html',
