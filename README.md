@@ -312,6 +312,7 @@ hr-star-gift/
 ## ข้อจำกัดของเวอร์ชันปัจจุบัน
 
 - “เรียลไทม์” ใช้ Appwrite Realtime ผ่านตาราง `live_signals` (ตัวสัญญาณที่ส่งจาก server: ไม่มีข้อมูลรางวัล/ตำแหน่งลูก/อีเมลผู้เล่น) พร้อม polling safety-net ทุก ~60 วินาที และข้ามรอบเมื่อ Realtime ยังสดอยู่ (เพื่อประหยัดโควตาการอ่านฐานข้อมูล)
+- แพ็กเกจฟรีของ Appwrite จำกัดจำนวน “การอ่านฐานข้อมูล” ต่อรอบบิล — ระบบลดการอ่านแล้ว (polling ทุก ~60 วินาทีและข้ามเมื่อ Realtime ยังสด, ไม่อ่านตาราง `users` ทั้งตารางใน `get-game-state`) แต่ถ้าจัดกิจกรรมขนาดใหญ่หรือทดสอบโหลดบ่อย ควรใช้แพ็กเกจที่สูงขึ้นหรือปรับ budget cap ใน Appwrite Console เพื่อไม่ให้โควตาหมดกลางงาน
 - ตาราง `live_signals` เก็บ max ~6 ชั่วโมง และถูกล้างเอง (สัญญาณ: `round-created`, `round-started`, `round-updated`, `round-completed`, `round-deleted`, `ball-opened`, `prize-saved`, `prize-deleted`, `settings-updated`)
 - แพ็กเกจฟรีสร้างได้ 2 ฟังก์ชัน จึงรวม endpoint ฝั่งแอดมินไว้ใน `open-ball` router
 - ยังไม่มี GitHub Actions — deploy เว็บเป็นขั้นตอน manual และต้อง bump `CACHE_VERSION` เอง

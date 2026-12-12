@@ -5,6 +5,7 @@
    ============================================================ */
 
 import * as sdk from 'node-appwrite';
+import { buildPlayers, needsUserLookup } from './players.js';
 
 const ENDPOINT = process.env.APPWRITE_FUNCTION_API_ENDPOINT || 'https://sgp.cloud.appwrite.io/v1';
 const PROJECT_ID = process.env.APPWRITE_FUNCTION_PROJECT_ID || '6b18192ed4df28375534';
@@ -88,6 +89,7 @@ export default async function ({ req, res, log, error }) {
     /* เลือกรอบ: QR เข้าร่วม > ที่ระบุ > ACTIVE > รางวัลหมดล่าสุด > ล่าสุด */
     let round = null;
     let joinError = null;
+    let allRounds = null;
 
     if (joinToken) {
       if (!/^[A-Za-z0-9_-]{16,64}$/.test(joinToken)) {
@@ -113,6 +115,7 @@ export default async function ({ req, res, log, error }) {
     }
     if (!round && !joinError) {
       const all = await listAll(tdb, 'rounds', [], 100);
+      allRounds = all;
       all.sort((a, b) => new Date(b.$createdAt) - new Date(a.$createdAt));
       round =
         all.find((r) => r.status === 'ACTIVE') ||
@@ -133,26 +136,16 @@ export default async function ({ req, res, log, error }) {
       });
     }
 
-    const [availableBalls, prizes, winners, plays, users] = await Promise.all([
+    const [availableBalls, prizes, winners, plays] = await Promise.all([
       listAll(tdb, 'balls', [sdk.Query.equal('roundId', round.$id), sdk.Query.equal('status', 'available'), sdk.Query.orderAsc('number')]),
       listAll(tdb, 'prizes', [sdk.Query.equal('roundId', round.$id), sdk.Query.orderAsc('sortOrder')]),
       listAll(tdb, 'winners', [sdk.Query.equal('roundId', round.$id), sdk.Query.orderDesc('wonAt')], 200),
-      listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)]),
-      listAll(tdb, 'users', [], 500)
+      listAll(tdb, 'plays', [sdk.Query.equal('roundId', round.$id)])
     ]);
 
-    const userById = new Map(users.map((u) => [u.$id, u]));
-    const players = plays.map((p) => {
-      const u = userById.get(p.userId) || {};
-      return {
-        userId: p.userId,
-        userName: p.userName || u.name || '',
-        userEmail: u.email || p.userEmail || '',
-        isGuest: !!p.isGuest,
-        ballNumber: p.ballNumber,
-        playedAt: p.playedAt || null
-      };
-    }).sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt));
+    /* อ่านตาราง users เฉพาะเมื่อมีประวัติเก่าที่ไม่มีชื่อ (ปกติไม่ต้องอ่านเลย) */
+    const users = needsUserLookup(plays) ? await listAll(tdb, 'users', [], 500) : [];
+    const players = buildPlayers(plays, users);
 
     const totalPrizes = prizes.reduce((s, p) => s + (Number(p.quantity) || 0), 0);
     const awardedPrizes = prizes.reduce((s, p) => s + (Number(p.awarded) || 0), 0);
@@ -164,7 +157,8 @@ export default async function ({ req, res, log, error }) {
       const mine = plays.filter((p) => p.userId === me.$id);
       let roundNameById = {};
       try {
-        (await listAll(tdb, 'rounds', [], 100)).forEach((r) => { roundNameById[r.$id] = r.name; });
+        if (!allRounds) allRounds = await listAll(tdb, 'rounds', [], 100);
+        allRounds.forEach((r) => { roundNameById[r.$id] = r.name; });
       } catch { /* ข้ามชื่อรอบ */ }
       myHistory = mine
         .sort((a, b) => new Date(b.playedAt) - new Date(a.playedAt))
